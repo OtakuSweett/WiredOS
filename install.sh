@@ -115,7 +115,14 @@ install_deps() {
     return 0
   fi
 
-  local pkgs=("${REQUIRED_PKGS[@]}")
+  local pkgs=()
+  for pkg in "${REQUIRED_PKGS[@]}"; do
+    if [[ "$pkg" == "rust" ]] && ( (command -v cargo >/dev/null 2>&1 && command -v rustc >/dev/null 2>&1) || pacman -Q rustup >/dev/null 2>&1 ); then
+      echo "    [info] Rust toolchain already present (skipping pacman package 'rust')."
+      continue
+    fi
+    pkgs+=("$pkg")
+  done
   if [[ "$WITH_OPTIONAL" -eq 1 ]]; then
     pkgs+=("${OPTIONAL_PKGS[@]}")
   else
