@@ -89,7 +89,10 @@ pub(crate) fn morph_opacities(kind: MorphTransitionKind, t: f64) -> (f64, f64) {
             let fade_t = ((t - 0.72) / 0.28).clamp(0.0, 1.0);
             let smooth = fade_t * fade_t * (3.0 - 2.0 * fade_t);
             let slot = 1.0 - smooth;
-            let base = smooth;
+            // Keep the base Notch content at full opacity underneath the
+            // fading black silhouette so `(1 - slot) * base` ramps strictly
+            // monotonically (no dark `base^2` flicker during handoff).
+            let base = if t < 0.72 { 0.0 } else { 1.0 };
             (slot, base)
         }
     }

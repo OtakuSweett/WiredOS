@@ -173,13 +173,25 @@ fn close_to_base_keeps_silhouette_opaque_while_shrinking_and_fades_content() {
         );
     }
 
+    // During the tail crossfade (t >= 0.72), base notch must already be at 1.0
+    // underneath the fading black silhouette so visible brightness `(1-slot)*base`
+    // rises monotonically with no dark flicker dip.
+    let mut prev_vis = 0.0;
     for step in 0..=20 {
         let t = f64::from(step) / 20.0;
         let (slot_op, base_op) = super::morph_opacities(super::MorphTransitionKind::CloseToBase, t);
+        let vis_pill = (1.0 - slot_op) * base_op;
         assert!(
-            (slot_op + base_op - 1.0).abs() < 1e-9,
-            "slot + base must preserve full visibility at t={t}: {slot_op} + {base_op}"
+            vis_pill + 1e-9 >= prev_vis,
+            "pill visibility must be monotonic at t={t}: {vis_pill} < {prev_vis}"
         );
+        if t >= 0.72 {
+            assert!(
+                (base_op - 1.0).abs() < 1e-9,
+                "base notch must be 1.0 during tail fade at t={t}: base={base_op}"
+            );
+        }
+        prev_vis = vis_pill;
     }
 
     let (s1, b1) = super::morph_opacities(super::MorphTransitionKind::CloseToBase, 1.0);
