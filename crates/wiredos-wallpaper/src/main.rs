@@ -200,6 +200,21 @@ fn resolve_wallpaper_path(monitor: Option<&str>) -> Option<PathBuf> {
             }
         }
     }
+    let wallpapers_dir = home.join(".local/share/wiredos/wallpapers");
+    let default_lain = wallpapers_dir.join("lain_wired_hd.jpg");
+    if default_lain.is_file() {
+        return Some(default_lain);
+    }
+    if let Ok(entries) = fs::read_dir(&wallpapers_dir) {
+        let mut first: Option<PathBuf> = None;
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_file() && !is_video(&p) && first.as_ref().is_none_or(|f| p < *f) {
+                first = Some(p);
+            }
+        }
+        return first;
+    }
     None
 }
 
