@@ -139,8 +139,8 @@ impl AnimTrack {
 
     /// Retargets the animation. Returns `true` when frames need to be ticked.
     pub fn set_target(&mut self, target: f64, duration_ms: u32, now_us: i64) -> bool {
-        if (self.target - target).abs() <= f64::EPSILON && !self.active {
-            return false;
+        if (self.target - target).abs() <= f64::EPSILON {
+            return self.active;
         }
         if duration_ms == 0 || (self.current - target).abs() <= 1e-6 {
             self.current = target;
