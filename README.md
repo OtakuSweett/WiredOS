@@ -144,7 +144,8 @@ Environment variable: `WIREDOS_OCR_BASE_URL` (optional base URL hosting verified
 
 | Compositor | Template | Support |
 | --- | --- | --- |
-| **Hyprland** | [examples/hyprland-wiredos.conf](examples/hyprland-wiredos.conf) | Full support (recommended) |
+| **Hyprland (Lua, 0.57+)** | [examples/hyprland-wiredos.lua](examples/hyprland-wiredos.lua) | Full support (recommended, modern Lua API) |
+| **Hyprland (legacy `.conf`)** | [examples/hyprland-wiredos.conf](examples/hyprland-wiredos.conf) | Full support |
 | **Sway / SwayFX** | [examples/sway-wiredos.conf](examples/sway-wiredos.conf) | Partial (keybinds & floating rules; no Hyprland IPC/blur rules) |
 | **Niri** | [examples/niri-wiredos.kdl](examples/niri-wiredos.kdl) | Partial (keybinds & `open-floating` rule; no Hyprland IPC/blur rules) |
 
