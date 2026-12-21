@@ -9,10 +9,10 @@
 use image::imageops::FilterType;
 use std::collections::HashMap;
 use std::fs;
-use std::os::fd::{AsFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use wayland_client::protocol::{
     wl_buffer, wl_compositor, wl_output, wl_registry, wl_shm, wl_shm_pool, wl_surface,
 };
@@ -20,9 +20,19 @@ use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
 
 static RELOAD_FLAG: AtomicBool = AtomicBool::new(false);
+static WAKE_WRITE_FD: AtomicI32 = AtomicI32::new(-1);
 
 extern "C" fn on_sigusr1(_: libc::c_int) {
     RELOAD_FLAG.store(true, Ordering::Relaxed);
+    let fd = WAKE_WRITE_FD.load(Ordering::Relaxed);
+    if fd >= 0 {
+        let byte: u8 = 1;
+        // Async-signal-safe self-pipe wake so `poll()` breaks immediately
+        // instead of blocking forever inside `blocking_dispatch`.
+        unsafe {
+            libc::write(fd, (&byte as *const u8).cast::<libc::c_void>(), 1);
+        }
+    }
 }
 
 /// `sigaction` requires the 3-argument `sa_sigaction` prototype; the 1-arg
@@ -232,7 +242,16 @@ fn is_video(path: &Path) -> bool {
 /// directly into an anonymous `memfd`, unmaps, and immediately drops the
 /// decoded `DynamicImage`.
 fn create_xrgb_memfd(path: &Path, target_w: u32, target_h: u32) -> Option<(OwnedFd, usize)> {
-    let dyn_img = image::open(path).ok()?;
+    let dyn_img = match image::open(path) {
+        Ok(img) => img,
+        Err(err) => {
+            eprintln!(
+                "[wiredos-wallpaper] failed to decode {}: {err}",
+                path.display()
+            );
+            return None;
+        }
+    };
     let (src_w, src_h) = (dyn_img.width(), dyn_img.height());
     if src_w == 0 || src_h == 0 {
         return None;
@@ -520,12 +539,35 @@ impl Dispatch<zwlr_layer_shell_v1::ZwlrLayerShellV1, ()> for AppState {
     }
 }
 
+fn create_wake_pipe() -> Option<(OwnedFd, OwnedFd)> {
+    let mut fds = [0 as libc::c_int; 2];
+    if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC | libc::O_NONBLOCK) } != 0 {
+        return None;
+    }
+    Some(unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) })
+}
+
+fn drain_wake_pipe(fd: libc::c_int) {
+    let mut buf = [0u8; 64];
+    loop {
+        let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast::<libc::c_void>(), buf.len()) };
+        if n <= 0 {
+            break;
+        }
+    }
+}
+
 fn main() -> ExitCode {
+    let Some((wake_read, wake_write)) = create_wake_pipe() else {
+        eprintln!("[wiredos-wallpaper] failed to create signal wake pipe");
+        return ExitCode::FAILURE;
+    };
+    WAKE_WRITE_FD.store(wake_write.as_raw_fd(), Ordering::Relaxed);
+
     unsafe {
-        // sigaction WITHOUT SA_RESTART: glibc's signal() restarts the
-        // blocking poll() inside `blocking_dispatch`, so RELOAD_FLAG
-        // was never observed — SIGTERM (and PR_SET_PDEATHSIG) got swallowed
-        // and SIGUSR1 reloads only landed on the next Wayland event.
+        // sigaction WITHOUT SA_RESTART: glibc's signal() restarts blocking
+        // syscalls. Combined with the self-pipe above, SIGUSR1 always wakes
+        // `poll()` immediately even when Wayland itself is completely idle.
         let mut act_term: libc::sigaction = std::mem::zeroed();
         act_term.sa_sigaction = on_term_sigaction as *const () as usize;
         libc::sigaction(libc::SIGTERM, &act_term, std::ptr::null_mut());
@@ -580,22 +622,104 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    // Blocking dispatch: true 0 Hz CPU while idle. SIGTERM/SIGINT `_exit`
-    // directly from the handler (see on_sigterm); SIGUSR1 only sets the
-    // reload flag, observed at the next dispatch wake-up.
+    // Event loop: true 0 Hz CPU while idle, waking immediately on either a
+    // Wayland event or a SIGUSR1 byte in the self-pipe.
+    let wake_fd = wake_read.as_raw_fd();
     loop {
         if RELOAD_FLAG.swap(false, Ordering::Relaxed) {
+            drain_wake_pipe(wake_fd);
             state.reload_all(&qh);
         }
-        if event_queue.blocking_dispatch(&mut state).is_err() {
-            // EINTR from a signal handler (installed without SA_RESTART):
-            // re-check the reload flag instead of tearing down the renderer.
-            if RELOAD_FLAG.load(Ordering::Relaxed) {
+        if conn.flush().is_err() {
+            break;
+        }
+        let guard = match event_queue.prepare_read() {
+            Some(g) => g,
+            None => {
+                if event_queue.dispatch_pending(&mut state).is_err() {
+                    break;
+                }
+                continue;
+            }
+        };
+        let wayland_fd = guard.connection_fd().as_raw_fd();
+        let mut pfds = [
+            libc::pollfd {
+                fd: wayland_fd,
+                events: libc::POLLIN,
+                revents: 0,
+            },
+            libc::pollfd {
+                fd: wake_fd,
+                events: libc::POLLIN,
+                revents: 0,
+            },
+        ];
+        let rc = unsafe { libc::poll(pfds.as_mut_ptr(), pfds.len() as libc::nfds_t, -1) };
+        if rc < 0 {
+            let err = std::io::Error::last_os_error();
+            drop(guard);
+            if err.kind() == std::io::ErrorKind::Interrupted {
                 continue;
             }
             break;
         }
+        if (pfds[0].revents & libc::POLLIN) != 0 {
+            if let Err(err) = guard.read()
+                && !matches!(
+                    err,
+                    wayland_client::backend::WaylandError::Io(ref io)
+                        if io.kind() == std::io::ErrorKind::WouldBlock
+                )
+            {
+                break;
+            }
+            if event_queue.dispatch_pending(&mut state).is_err() {
+                break;
+            }
+        } else {
+            drop(guard);
+        }
+        if (pfds[1].revents & libc::POLLIN) != 0 {
+            drain_wake_pipe(wake_fd);
+            RELOAD_FLAG.store(true, Ordering::Relaxed);
+        }
     }
 
+    WAKE_WRITE_FD.store(-1, Ordering::Relaxed);
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wake_pipe_delivers_and_drains_signal_byte() {
+        let Some((r, w)) = create_wake_pipe() else {
+            panic!("failed to create wake pipe");
+        };
+        WAKE_WRITE_FD.store(w.as_raw_fd(), Ordering::Relaxed);
+        on_sigusr1(libc::SIGUSR1);
+        assert!(RELOAD_FLAG.swap(false, Ordering::Relaxed));
+
+        let mut pfd = libc::pollfd {
+            fd: r.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let rc = unsafe { libc::poll(&mut pfd, 1, 100) };
+        assert_eq!(rc, 1);
+        assert_ne!(pfd.revents & libc::POLLIN, 0);
+
+        drain_wake_pipe(r.as_raw_fd());
+        let mut pfd_after = libc::pollfd {
+            fd: r.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let rc_after = unsafe { libc::poll(&mut pfd_after, 1, 0) };
+        assert_eq!(rc_after, 0);
+        WAKE_WRITE_FD.store(-1, Ordering::Relaxed);
+    }
 }
