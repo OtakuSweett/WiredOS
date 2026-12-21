@@ -618,7 +618,7 @@ fn render_frame_to_string(st: &FrameState<'_>, full_clear: bool) -> String {
 
     // Compact centered help line painted *inside* the row budget (never after column `cols`).
     let help_raw =
-        "\x1b[38;2;102;92;128m[F2/Tab] sesión  [Enter] entrar  [Ctrl+R] reiniciar  [Ctrl+P] apagar";
+        "\x1b[38;2;102;92;128m[F2/Tab] session  [Enter] connect  [Ctrl+R] reboot  [Ctrl+P] off";
     let help = truncate_visible(help_raw, cols);
     let help_vis = visible_cols(&help);
     let help_left = cols.saturating_sub(help_vis) / 2;
@@ -1021,8 +1021,8 @@ mod tests {
         assert!(!frame.contains("[0] "));
         assert!(!frame.contains("[3] "));
         // Compact help line mentions the cycling keys.
-        assert!(frame.contains("[F2/Tab] sesión"));
-        assert!(frame.contains("[Enter] entrar"));
+        assert!(frame.contains("[F2/Tab] session"));
+        assert!(frame.contains("[Enter] connect"));
         // Single `▸` glyph: the card's fixed "KEY ▸" row only.
         assert_eq!(frame.matches('▸').count(), 1);
 
