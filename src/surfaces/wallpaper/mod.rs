@@ -39,7 +39,7 @@ pub use config::{
 };
 pub use runtime::{
     effective_tint_enabled, notify_wallpaper_changed, persisted_wallpaper_needs_gl,
-    set_runtime_tint_override, subscribe_wallpaper_changed,
+    set_runtime_tint_override, subscribe_wallpaper_changed, wallpaper_generation,
 };
 pub use surface::WallpaperSurface;
 

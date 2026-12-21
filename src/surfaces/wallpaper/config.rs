@@ -49,11 +49,27 @@ pub fn is_per_screen(monitor: &str) -> bool {
         return false;
     }
     let path = wallpaper_cache_path();
-    fs::read_to_string(path)
+    let Some(data) = fs::read_to_string(path)
         .ok()
         .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-        .and_then(|data| data.get("perScreenWallpapers")?.get(monitor).cloned())
-        .is_some()
+    else {
+        return false;
+    };
+    let Some(mon_wall) = data
+        .get("perScreenWallpapers")
+        .and_then(|m| m.get(monitor))
+        .and_then(serde_json::Value::as_str)
+    else {
+        return false;
+    };
+    // If every per-screen entry matches `currentWall`, the cache came from a
+    // global broadcast (`apply_wallpaper_command`) rather than a per-monitor
+    // override; don't trap the Dashboard toggle in single-monitor mode.
+    let current_wall = data.get("currentWall").and_then(serde_json::Value::as_str);
+    if current_wall == Some(mon_wall) {
+        return false;
+    }
+    true
 }
 
 /// Mirrors WallpapersTab.togglePerScreenMode: enabling pins the current

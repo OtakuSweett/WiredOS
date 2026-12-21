@@ -5,6 +5,7 @@ use super::config::{is_video, wallpaper_cache_path};
 use super::*;
 
 static RUNTIME_TINT_OVERRIDE: AtomicI8 = AtomicI8::new(-1);
+static WALLPAPER_GEN: AtomicU64 = AtomicU64::new(0);
 
 fn wallpaper_changed_tx() -> &'static tokio::sync::watch::Sender<u64> {
     static TX: OnceLock<tokio::sync::watch::Sender<u64>> = OnceLock::new();
@@ -14,14 +15,19 @@ fn wallpaper_changed_tx() -> &'static tokio::sync::watch::Sender<u64> {
     })
 }
 
+pub fn wallpaper_generation() -> u64 {
+    WALLPAPER_GEN.load(Ordering::Relaxed)
+}
+
 pub fn subscribe_wallpaper_changed() -> tokio::sync::watch::Receiver<u64> {
     wallpaper_changed_tx().subscribe()
 }
 
 pub fn notify_wallpaper_changed() {
-    let tx = wallpaper_changed_tx();
-    let next = tx.borrow().wrapping_add(1);
-    let _ = tx.send(next);
+    let next = WALLPAPER_GEN
+        .fetch_add(1, Ordering::Relaxed)
+        .wrapping_add(1);
+    let _ = wallpaper_changed_tx().send(next);
 }
 
 pub fn set_runtime_tint_override(tint: Option<bool>) {

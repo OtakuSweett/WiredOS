@@ -600,9 +600,12 @@ pub(super) fn build_player_column(
                 }
                 // Artwork background + cover (key = track art url or
                 // bindings).
-                let wallpaper_key = crate::surfaces::wallpaper::resolve_wallpaper_path()
-                    .map(|p| p.to_string_lossy().into_owned())
-                    .unwrap_or_default();
+                let focused_mon = crate::surfaces::wallpaper::focused_monitor_name();
+                let wallpaper_key = crate::surfaces::wallpaper::resolve_wallpaper_path_for_monitor(
+                    focused_mon.as_deref(),
+                )
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default();
                 let art_key_now = (
                     if has_active_now {
                         track.dbus_name.clone()

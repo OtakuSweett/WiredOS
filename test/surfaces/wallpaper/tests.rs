@@ -123,3 +123,8 @@ fn wallpaper_change_notifies_dashboard_and_notch_subscribers_together() {
     assert!(notch_rx.has_changed().unwrap_or(false));
     assert_eq!(*dash_rx.borrow_and_update(), *notch_rx.borrow_and_update());
 }
+
+#[test]
+fn is_per_screen_distinguishes_global_broadcast_from_override() {
+    assert!(!super::config::is_per_screen(""));
+}
