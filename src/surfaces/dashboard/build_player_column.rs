@@ -18,7 +18,9 @@ pub(super) fn build_player_column(
         crate::shell::config::WiredConfig::qml_module_bool("performance", "wavyLine", true);
     let rotate_cover_art =
         crate::shell::config::WiredConfig::qml_module_bool("performance", "rotateCoverArt", true);
-    let fp_surface_rgb = parse_hex_rgb(&palette.surface);
+    let fp_surface_rgb = Rc::new(Cell::new(parse_hex_rgb(&palette.surface)));
+    let fp_primary_rgb = Rc::new(Cell::new(primary_rgb));
+    let fp_theme_epoch = Rc::new(Cell::new(crate::theme::current_theme_epoch()));
 
     // Shared FullPlayer state.
     let dragging_seek = Rc::new(Cell::new(false));
@@ -46,9 +48,11 @@ pub(super) fn build_player_column(
     fp_bg_area.set_vexpand(true);
     {
         let fp_art = Rc::clone(&fp_art);
+        let fp_surf = Rc::clone(&fp_surface_rgb);
         fp_bg_area.set_draw_func(move |_, cr, w, h| {
             let wf = f64::from(w);
             let hf = f64::from(h);
+            let surf = fp_surf.get();
             let _ = cr.save();
             rounded_rect_path(cr, 0.0, 0.0, wf, hf, player_radius);
             cr.clip();
@@ -57,7 +61,7 @@ pub(super) fn build_player_column(
             if art.has_source {
                 // Full-bleed proportional cover (`ContentFit::Cover` / `PreserveAspectCrop`)
                 // with soft blur + uniform subtle grey translucent scrim for legibility.
-                cr.set_source_rgb(fp_surface_rgb.0, fp_surface_rgb.1, fp_surface_rgb.2);
+                cr.set_source_rgb(surf.0, surf.1, surf.2);
                 let _ = cr.paint();
                 if let Some(pb) = art.blur.as_ref().or(art.full.as_ref()) {
                     draw_aspect_fill(cr, pb, 0.0, 0.0, wf, hf, 1.0);
@@ -65,7 +69,7 @@ pub(super) fn build_player_column(
                 cr.set_source_rgba(0.08, 0.08, 0.11, 0.45);
                 let _ = cr.paint();
             } else {
-                cr.set_source_rgb(fp_surface_rgb.0, fp_surface_rgb.1, fp_surface_rgb.2);
+                cr.set_source_rgb(surf.0, surf.1, surf.2);
                 let _ = cr.paint();
             }
             let _ = cr.restore();
@@ -140,11 +144,14 @@ pub(super) fn build_player_column(
     {
         let fp_art = Rc::clone(&fp_art);
         let fp_rotation = Rc::clone(&fp_rotation);
+        let fp_surf = Rc::clone(&fp_surface_rgb);
+        let fp_prim = Rc::clone(&fp_primary_rgb);
         cover_disc.set_draw_func(move |_, cr, w, h| {
             let wf = f64::from(w);
             let hf = f64::from(h);
             let cx = wf / 2.0;
             let cy = hf / 2.0;
+            let surf = fp_surf.get();
             let angle = fp_rotation.borrow().angle;
             if angle != 0.0 {
                 cr.translate(cx, cy);
@@ -154,7 +161,7 @@ pub(super) fn build_player_column(
             let _ = cr.save();
             cr.arc(cx, cy, cx.min(cy), 0.0, TAU);
             cr.clip();
-            cr.set_source_rgb(fp_surface_rgb.0, fp_surface_rgb.1, fp_surface_rgb.2);
+            cr.set_source_rgb(surf.0, surf.1, surf.2);
             let _ = cr.paint();
             let art = fp_art.borrow();
             if art.has_source {
@@ -163,7 +170,7 @@ pub(super) fn build_player_column(
                 }
             } else if wavy_line_enabled {
                 let now_ms = glib::monotonic_time() / 1000;
-                draw_player_placeholder_wave(cr, cx, cy, now_ms as f64 / 400.0, primary_rgb);
+                draw_player_placeholder_wave(cr, cx, cy, now_ms as f64 / 400.0, fp_prim.get());
             }
             let _ = cr.restore();
         });
@@ -430,8 +437,21 @@ pub(super) fn build_player_column(
         let mut show_updates = MprisService::subscribe_show_mpris();
         let mut wallpaper_updates = crate::surfaces::wallpaper::subscribe_wallpaper_changed();
         let cover_area = cover_disc.clone();
+        let fp_surf_loop = Rc::clone(&fp_surface_rgb);
+        let fp_prim_loop = Rc::clone(&fp_primary_rgb);
+        let fp_epoch_loop = Rc::clone(&fp_theme_epoch);
         glib::MainContext::default().spawn_local(async move {
             loop {
+                let cur_epoch = crate::theme::current_theme_epoch();
+                if cur_epoch != fp_epoch_loop.get() {
+                    fp_epoch_loop.set(cur_epoch);
+                    let pal = ThemePalette::load();
+                    fp_surf_loop.set(parse_hex_rgb(&pal.surface));
+                    fp_prim_loop.set(parse_hex_rgb(&pal.primary));
+                    seek.set_colors(&pal.primary, &pal.outline);
+                    bg_area.queue_draw();
+                    cover_area.queue_draw();
+                }
                 let track = track_updates.borrow_and_update().clone();
                 let show_mpris = *show_updates.borrow_and_update();
                 // is bound and active in the shared controller.
@@ -623,13 +643,27 @@ pub(super) fn build_player_column(
                         let key = Rc::clone(&art_key);
                         let expected = art_key_now.clone();
                         glib::MainContext::default().spawn_local(async move {
-                            // native (full, capped at 432 — documented
-                            // deviation).
-                            let cover_pb = load_mpris_artwork(&source, 256).await;
-                            let blur_pb = load_mpris_artwork(&source, 128)
-                                .await
-                                .and_then(|pb| blur_mpris_background(&pb));
+                            // Load once at max display size (432) and scale down
+                            // for cover (256) and blur (128) instead of 3 loads.
                             let full_pb = load_mpris_artwork(&source, 432).await;
+                            let scale_min = |pb: &Pixbuf, target: i32| -> Option<Pixbuf> {
+                                let (w, h) = (pb.width(), pb.height());
+                                let min_side = w.min(h);
+                                if w <= 0 || h <= 0 || min_side <= target {
+                                    return Some(pb.clone());
+                                }
+                                let s = f64::from(target) / f64::from(min_side);
+                                pb.scale_simple(
+                                    (f64::from(w) * s).round().max(1.0) as i32,
+                                    (f64::from(h) * s).round().max(1.0) as i32,
+                                    gtk4::gdk_pixbuf::InterpType::Bilinear,
+                                )
+                            };
+                            let cover_pb = full_pb.as_ref().and_then(|pb| scale_min(pb, 256));
+                            let blur_pb = full_pb
+                                .as_ref()
+                                .and_then(|pb| scale_min(pb, 128))
+                                .and_then(|pb| blur_mpris_background(&pb));
                             if key.try_borrow().ok().is_none_or(|k| *k != expected) {
                                 return;
                             }

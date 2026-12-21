@@ -56,8 +56,18 @@ pub(super) fn wire_mpris_listener(
     let mon_f_mpris = Rc::downgrade(monitor_focused);
     let mut last_mpris_bus = String::new();
     let mut show_changes = MprisService::subscribe_show_mpris();
+    let mut wallpaper_changes = crate::surfaces::wallpaper::subscribe_wallpaper_changed();
+    let mut last_wp_gen = *wallpaper_changes.borrow();
     glib::MainContext::default().spawn_local(async move {
         loop {
+            let cur_wp_gen = *wallpaper_changes.borrow_and_update();
+            let wp_changed = cur_wp_gen != last_wp_gen;
+            if wp_changed {
+                last_wp_gen = cur_wp_gen;
+                if let Some(wp) = wp_mpris.upgrade() {
+                    wp.queue_draw();
+                }
+            }
             let track = track_changes.borrow_and_update().clone();
             let shared_show = *show_changes.borrow_and_update();
             if let Some(sm) = show_mpris_mpris.upgrade() {
@@ -198,6 +208,7 @@ pub(super) fn wire_mpris_listener(
                         let ca_w = ctl_artwork_w.clone();
                         let expected_url = art_url.clone();
                         let expected_key = cache_key.clone();
+                        let expected_bus = track.dbus_name.clone();
                         glib::MainContext::default().spawn_local(async move {
                             let pb_opt =
                                 crate::surfaces::dashboard::load_mpris_artwork(&expected_url, 128)
@@ -219,12 +230,14 @@ pub(super) fn wire_mpris_listener(
                                 if !still_valid {
                                     return;
                                 }
-                                // Re-verify against the live active track URL in case a fast switch
-                                // cleared cache before this future resumed.
+                                // Re-verify against the live active player AND artwork URL in case
+                                // a fast switch replaced or cleared either before this resumed.
+                                let live_track = MprisService::get_current_track();
                                 let live_key = crate::surfaces::dashboard::artwork_cache_key(
-                                    MprisService::get_current_track().artwork_url.trim(),
+                                    live_track.artwork_url.trim(),
                                 );
-                                if live_key != expected_key {
+                                if live_track.dbus_name != expected_bus || live_key != expected_key
+                                {
                                     return;
                                 }
                                 if let Ok(mut cg) = c_rc.try_borrow_mut() {
@@ -285,6 +298,9 @@ pub(super) fn wire_mpris_listener(
                     if r.is_err() { break; }
                 }
                 r = show_changes.changed() => {
+                    if r.is_err() { break; }
+                }
+                r = wallpaper_changes.changed() => {
                     if r.is_err() { break; }
                 }
             }

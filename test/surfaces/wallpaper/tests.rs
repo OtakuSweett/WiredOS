@@ -109,3 +109,17 @@ fn wallpaper_target_for_mode_dispatches_global_vs_per_screen() {
         (None, true)
     );
 }
+
+#[test]
+fn wallpaper_change_notifies_dashboard_and_notch_subscribers_together() {
+    let mut dash_rx = super::runtime::subscribe_wallpaper_changed();
+    let mut notch_rx = super::runtime::subscribe_wallpaper_changed();
+    let before = *dash_rx.borrow();
+    assert_eq!(*notch_rx.borrow(), before);
+
+    super::runtime::notify_wallpaper_changed();
+
+    assert!(dash_rx.has_changed().unwrap_or(false));
+    assert!(notch_rx.has_changed().unwrap_or(false));
+    assert_eq!(*dash_rx.borrow_and_update(), *notch_rx.borrow_and_update());
+}

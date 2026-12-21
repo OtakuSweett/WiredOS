@@ -1552,6 +1552,7 @@ pub fn build_ui(app: &gtk4::Application) {
                 "reload" => {
                     animation::refresh_settings();
                     theme::bump_theme_epoch();
+                    surfaces::wallpaper::notify_wallpaper_changed();
                     load_css();
                     surfaces::dashboard::refresh_dashboard_css();
                     surfaces::overview::refresh_ov_css();

@@ -506,6 +506,23 @@ impl CircularSeekBar {
         self.inner.area.queue_draw();
     }
 
+    pub fn set_colors(&self, accent_color: &str, track_color: &str) {
+        let mut changed = false;
+        if let Ok(mut cfg) = self.inner.config.try_borrow_mut() {
+            if cfg.accent_color != accent_color {
+                cfg.accent_color = accent_color.to_owned();
+                changed = true;
+            }
+            if cfg.track_color != track_color {
+                cfg.track_color = track_color.to_owned();
+                changed = true;
+            }
+        }
+        if changed {
+            self.inner.area.queue_draw();
+        }
+    }
+
     pub fn on_value_edited<F: Fn(f64) + 'static>(&self, cb: F) {
         *self.inner.on_value_edited.borrow_mut() = Some(Rc::new(cb));
     }
