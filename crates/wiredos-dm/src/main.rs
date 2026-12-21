@@ -597,8 +597,15 @@ fn run_native_tty(
         .iter()
         .position(|s| last_entry.is_some_and(|l| l.id == s.id))
         .unwrap_or(0);
+    let initial_user = if !cfg.default_user.is_empty() {
+        cfg.default_user.clone()
+    } else {
+        let loginable = users::list_loginable_users();
+        let last = users::read_last_user();
+        users::select_initial_user(&loginable, last.as_deref()).unwrap_or_default()
+    };
     loop {
-        match prompt_login(cfg.vt, &cfg.default_user, status_msg, visible, session_idx)? {
+        match prompt_login(cfg.vt, &initial_user, status_msg, visible, session_idx)? {
             TtyAction::Poweroff => {
                 let _ = run_systemctl_action("poweroff");
                 return Ok(());
