@@ -17,6 +17,7 @@ mod pam;
 mod proto;
 mod sessions;
 mod tty_login;
+mod users;
 
 use pam::PamSession;
 use proto::{ClientMsg, ServerMsg, read_client_msg, validate_username, write_server_msg};
@@ -630,6 +631,7 @@ fn run_native_tty(
                         if let Some(e) = entry {
                             sessions::write_last_session(&e.id);
                         }
+                        users::write_last_user(&user);
                         eprintln!("wiredos-dm: authenticated '{user}', launching session");
                         return run_user_session(&cfg, &user, &pw, &mut pam, entry.or(last_entry));
                     }
@@ -651,6 +653,9 @@ fn run_dm(cfg: Config) -> Result<(), String> {
     // freedesktop session directories, TryExec-filtered, UWSM-aware.
     let discovered = sessions::scan_default();
     let last_session = sessions::read_last_session();
+    let loginable_users = users::list_loginable_users();
+    let last_user = users::read_last_user();
+    let initial_user = users::select_initial_user(&loginable_users, last_user.as_deref());
     let last_entry = discovered
         .iter()
         .find(|s| Some(s.id.as_str()) == last_session.as_deref());
@@ -681,6 +686,11 @@ fn run_dm(cfg: Config) -> Result<(), String> {
         println!(
             "  last_session:      {}",
             last_session.as_deref().unwrap_or("(none)")
+        );
+        println!("  loginable_users:   {}", loginable_users.len());
+        println!(
+            "  initial_user:      {}",
+            initial_user.as_deref().unwrap_or("(prompt)")
         );
         println!(
             "  greeter_user_ok:   {}",
@@ -872,6 +882,7 @@ fn run_dm(cfg: Config) -> Result<(), String> {
                         // Persistent memory of the chosen session for the next
                         // boot (never under $HOME).
                         sessions::write_last_session(&entry.id);
+                        users::write_last_user(&user);
                         break Some((user, pw, pam, Some(entry)));
                     }
                     Err(_err) => {

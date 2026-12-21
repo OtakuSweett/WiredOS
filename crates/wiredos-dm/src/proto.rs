@@ -237,13 +237,15 @@ pub fn write_server_msg<W: Write>(w: &mut W, msg: &ServerMsg) -> io::Result<()> 
 }
 
 pub fn validate_username(user: &str) -> bool {
-    if user.is_empty() || user.len() > MAX_USER_LEN {
+    let bytes = user.as_bytes();
+    if bytes.is_empty() || bytes.len() > 32 {
         return false;
     }
-    user.bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.')
-        && !user.starts_with('.')
-        && !user.starts_with('-')
+    let first_ok = bytes[0].is_ascii_alphabetic() || bytes[0] == b'_';
+    let rest_ok = bytes[1..]
+        .iter()
+        .all(|&b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.');
+    first_ok && rest_ok
 }
 
 #[cfg(test)]
@@ -289,11 +291,18 @@ mod tests {
         assert!(read_client_msg(&mut Cursor::new(bad2)).is_err());
 
         assert!(validate_username("alice"));
+        assert!(validate_username("DemoUser"));
+        assert!(validate_username("user_1"));
+        assert!(validate_username("a.b-c"));
         assert!(validate_username("_wiredos"));
         assert!(!validate_username(""));
         assert!(!validate_username("../root"));
         assert!(!validate_username("-flag"));
+        assert!(!validate_username("a:b"));
+        assert!(!validate_username("a b"));
+        assert!(!validate_username("user\n"));
         assert!(!validate_username("user\0bad"));
+        assert!(!validate_username(&"a".repeat(33)));
     }
 
     #[test]
