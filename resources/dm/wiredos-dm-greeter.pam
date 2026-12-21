@@ -1,0 +1,17 @@
+#%PAM-1.0
+
+# Load environment from /etc/environment and ~/.pam_environment
+auth       required pam_env.so
+
+# Always let the isolated _wiredos greeter start without password
+auth       required pam_permit.so
+
+# No action required for account management
+account    required pam_permit.so
+
+# Greeter user cannot change password
+password   required pam_deny.so
+
+# Register greeter session with systemd-logind so libseat grants DRM master
+session    required pam_unix.so
+session    optional pam_systemd.so

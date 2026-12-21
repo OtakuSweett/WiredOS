@@ -1,0 +1,9 @@
+[package]
+name = "wiredos-dm"
+version = "0.1.0"
+edition = "2024"
+authors = ["WiredOS Contributors"]
+description = "Ultra-lightweight native PAM display manager supervisor for WiredOS (zero GTK/GLib/Tokio)"
+
+[dependencies]
+libc = "0.2"

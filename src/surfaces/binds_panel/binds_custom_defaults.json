@@ -1,0 +1,2031 @@
+[
+  {
+    "name": "Close Window",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "C"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "killactive",
+        "argument": "",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Toggle Floating",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "SPACE"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "togglefloating",
+        "argument": "",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "1"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 2",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "2"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "2",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 3",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "3"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "3",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 4",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "4"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "4",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 5",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "5"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "5",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 6",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "6"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "6",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 7",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "7"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "7",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 8",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "8"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "8",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 9",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "9"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "9",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Workspace 10",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "0"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "10",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "1"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 2",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "2"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "2",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 3",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "3"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "3",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 4",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "4"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "4",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 5",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "5"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "5",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 6",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "6"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "6",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 7",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "7"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "7",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 8",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "8"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "8",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 9",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "9"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "9",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Workspace 10",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "0"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "10",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "1"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 2",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "2"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "2",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 3",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "3"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "3",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 4",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "4"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "4",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 5",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "5"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "5",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 6",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "6"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "6",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 7",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "7"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "7",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 8",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "8"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "8",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 9",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "9"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "9",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Silently to Workspace 10",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "0"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspacesilent",
+        "argument": "10",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Switch Occupied Workspace -1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "mouse_down"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "e-1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Switch Occupied Workspace +1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "mouse_up"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "e+1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Switch Occupied Workspace -1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "Z"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "e-1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Switch Occupied Workspace +1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "X"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "e+1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Switch Relative Workspace -1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "Z"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "-1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Switch Relative Workspace +1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "X"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "workspace",
+        "argument": "+1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Drag Window",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "mouse:272"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "",
+        "flags": "m",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Window with Mouse",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "mouse:273"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "resizewindow",
+        "argument": "",
+        "flags": "m",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Media Play Pause",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86AudioPlay"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "playerctl play-pause",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Media Previous",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86AudioPrev"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "playerctl previous",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Media Next",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86AudioNext"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "playerctl next",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Media Play Pause",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86AudioMedia"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "playerctl play-pause",
+        "flags": "l",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Media Stop",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86AudioStop"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "playerctl stop",
+        "flags": "l",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Volume Up",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86AudioRaiseVolume"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 10%+",
+        "flags": "le",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Volume Down",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86AudioLowerVolume"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 10%-",
+        "flags": "le",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Mute Audio",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86AudioMute"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "flags": "le",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Brightness Up",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86MonBrightnessUp"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "sh -c 'echo brightness-up > \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/wiredos_ipc.pipe\"'",
+        "flags": "le",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Brightness Down",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86MonBrightnessDown"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "sh -c 'echo brightness-down > \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/wiredos_ipc.pipe\"'",
+        "flags": "le",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Calculator",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "XF86Calculator"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "notify-send \"Soon\"",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Toggle Special Workspace",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "V"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "togglespecialworkspace",
+        "argument": "",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window to Special Workspace",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "V"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movetoworkspace",
+        "argument": "special",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Lock Session on Lid Switch",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "switch:Lid Switch"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "loginctl lock-session",
+        "flags": "l",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Display Off on Lid Close",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "switch:on:Lid Switch"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "axctl monitor set-dpms 0 0",
+        "flags": "l",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Display On on Lid Open",
+    "keys": [
+      {
+        "modifiers": [],
+        "key": "switch:off:Lid Switch"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "exec",
+        "argument": "axctl monitor set-dpms 0 1",
+        "flags": "l",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Up",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "Up"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "u",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Up",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL"
+        ],
+        "key": "k"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "u",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Down",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "Down"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "d",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Down",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL"
+        ],
+        "key": "j"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "d",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Left",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "Left"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "l",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Left",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL"
+        ],
+        "key": "z"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "l",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Left",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL"
+        ],
+        "key": "h"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "l",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Right",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER"
+        ],
+        "key": "Right"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "r",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Right",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL"
+        ],
+        "key": "x"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "r",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Focus Right",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL"
+        ],
+        "key": "l"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movefocus",
+        "argument": "r",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Left",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "Left"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "l",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Left",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "h"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "l",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Right",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "Right"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "r",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Right",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "l"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "r",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Up",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "Up"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "u",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Up",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "k"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "u",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Down",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "Down"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "d",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Window Down",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "j"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "movewindow",
+        "argument": "d",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Column +0.1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "Right"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "colresize +0.1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Column +0.1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "l"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "colresize +0.1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Column -0.1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "Left"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "colresize -0.1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Column -0.1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "h"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "colresize -0.1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Active 0 50",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "Down"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "resizeactive",
+        "argument": "0 50",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Active 0 50",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "j"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "resizeactive",
+        "argument": "0 50",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Active 0 -50",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "Up"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "resizeactive",
+        "argument": "0 -50",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Active 0 -50",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "k"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "resizeactive",
+        "argument": "0 -50",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Promote Column",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT"
+        ],
+        "key": "SPACE"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "promote",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Toggle Fit",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL"
+        ],
+        "key": "SPACE"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "togglefit",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Resize Column +conf",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "SHIFT"
+        ],
+        "key": "SPACE"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "colresize +conf",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Swap Column Left",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT",
+          "CTRL"
+        ],
+        "key": "Left"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "swapcol l",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Swap Column Left",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT",
+          "CTRL"
+        ],
+        "key": "h"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "swapcol l",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Swap Column Right",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT",
+          "CTRL"
+        ],
+        "key": "Right"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "swapcol r",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Swap Column Right",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "ALT",
+          "CTRL"
+        ],
+        "key": "l"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "swapcol r",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 1",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "1"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 1",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 2",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "2"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 2",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 3",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "3"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 3",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 4",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "4"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 4",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 5",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "5"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 5",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 6",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "6"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 6",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 7",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "7"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 7",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 8",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "8"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 8",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 9",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "9"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 9",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  },
+  {
+    "name": "Move Column to Workspace 10",
+    "keys": [
+      {
+        "modifiers": [
+          "SUPER",
+          "CTRL",
+          "ALT"
+        ],
+        "key": "0"
+      }
+    ],
+    "actions": [
+      {
+        "dispatcher": "layoutmsg",
+        "argument": "movecoltoworkspace 10",
+        "flags": "",
+        "layouts": []
+      }
+    ],
+    "enabled": true
+  }
+]

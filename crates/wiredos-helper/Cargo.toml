@@ -1,0 +1,16 @@
+[package]
+name = "wiredos-helper"
+version = "0.1.0"
+edition = "2024"
+authors = ["WiredOS Contributors"]
+description = "Ephemeral helper binary for heavy one-shot and native media tasks (NVML, OCR, V4L2, PipeWire, NVENC/NVDEC)"
+
+[dependencies]
+libc = "0.2"
+serde_json = "1.0"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+ort = { version = "2.0.0-rc.10", default-features = false, features = ["std", "download-binaries", "tls-rustls", "ndarray"] }
+ndarray = "0.17"
+
+[build-dependencies]
+cc = "1"

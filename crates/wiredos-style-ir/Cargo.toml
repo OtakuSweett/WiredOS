@@ -1,0 +1,13 @@
+[package]
+name = "wiredos-style-ir"
+version = "0.1.0"
+edition = "2024"
+authors = ["WiredOS Contributors"]
+description = "Pure toolkit-agnostic style IR (StyledRect, ThemePalette, M3 Expressive shapes) with optional tiny-skia adapter"
+
+[features]
+default = []
+skia = ["dep:tiny-skia"]
+
+[dependencies]
+tiny-skia = { version = "0.11", optional = true }

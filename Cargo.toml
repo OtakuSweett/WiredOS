@@ -1,0 +1,83 @@
+[workspace]
+members = [".", "crates/wiredos-dm", "crates/wiredos-helper", "crates/wiredos-style-ir", "crates/wiredos-wallpaper"]
+default-members = [".", "crates/wiredos-dm", "crates/wiredos-helper", "crates/wiredos-style-ir", "crates/wiredos-wallpaper"]
+
+[package]
+name = "wiredos-shell"
+version = "0.1.0"
+edition = "2024"
+authors = ["WiredOS Contributors"]
+description = "Ultra-high-performance bare-metal Wayland desktop shell for Hyprland"
+
+[dependencies]
+# Direct Linux kernel / UNIX primitives
+libc = "0.2"
+nix = { version = "0.29", features = ["socket", "uio", "poll", "fs", "user"] }
+
+# Lightweight Async runtime & D-Bus (zero-bloat)
+tokio = { version = "1.43", features = ["full"] }
+# async-io backend (NO tokio): con la feature "tokio", cada llamada de la API
+# blocking crea el runtime global TOKIO_RT (multi-thread, ~16 workers/proceso).
+# Sin ella, `zbus::blocking` conduce la conexión en el hilo llamante y las
+# conexiones async usan un executor async-io con 1 driver thread por conexión.
+zbus = { version = "5.5", default-features = false, features = ["async-io", "blocking-api"] }
+nmrs = "3.5.13"
+
+# Serialization & Fast JSON IPC (direct Hyprland socket communication)
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+base64 = "0.23.1"
+ring = "0.17.14"
+ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }
+
+# Time & Utilities
+chrono = "0.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+cairo-rs = { version = "0.22.11", features = ["png"] }
+
+# Audio / Media (MPRIS control)
+futures-util = "0.3"
+pulse = { package = "libpulse-binding", version = "2.30.1" }
+psimple = { package = "libpulse-simple-binding", version = "2.29.0" }
+lewton = "0.10.2"
+zedbar = { version = "0.7.0", default-features = false, features = ["qrcode", "sqcode", "ean", "code128", "code39", "code93", "codabar", "databar", "i25", "image"] }
+wl-clipboard-rs = "0.9.5"
+libwayshot = { version = "0.10.0", default-features = false, features = ["png"] }
+material-colors = "0.4.2"
+
+# Native Wayland Layer Shell & GTK4
+wiredos-style-ir = { path = "crates/wiredos-style-ir" }
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+gtk4-layer-shell = "0.9.0"
+gtk4 = { version = "0.11.5", features = ["v4_10"] }
+
+[[bin]]
+name = "wiredos-shell"
+path = "src/main.rs"
+
+[[bin]]
+name = "wiredos-daemon"
+path = "src/daemon_main.rs"
+
+[[bin]]
+name = "wiredos-boot"
+path = "src/boot_main/main.rs"
+
+[[bin]]
+name = "wiredos-install"
+path = "src/install_main/main.rs"
+
+[[bin]]
+name = "wiredos-greeter"
+path = "src/greeter_main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+qrcode = { version = "0.15.0", default-features = false, features = ["std"] }

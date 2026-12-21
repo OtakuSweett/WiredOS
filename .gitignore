@@ -1,0 +1,16 @@
+target/
+tools/*/target/
+*.onnx
+*.rten
+*.db
+*.db-*
+*.kdbx
+*.bak
+*.log
+.env*
+*credentials*
+.DS_Store
+backups/
+.opencode/
+.ruff_cache/
+graphify-out/
