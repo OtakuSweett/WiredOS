@@ -502,28 +502,47 @@ pub(super) fn build_wallpapers_tab(stack: &Stack) -> ScrolledWindow {
         filter_for_search.changed(gtk4::FilterChange::Different);
     });
 
-    let wallpaper_model_for_scan = wallpaper_model.clone();
-    let filter_for_scan = wallpaper_filter.clone();
-    let _current_path = cur_wall.clone();
-    let (wall_tx, wall_rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = wall_tx.send(crate::surfaces::wallpaper::list_wallpapers());
-    });
-    glib::timeout_add_local(Duration::from_millis(40), move || {
-        match wall_rx.try_recv() {
-            Ok(paths) => {
-                for path in paths {
-                    if let Some(path) = path.to_str() {
-                        wallpaper_model_for_scan.append(path);
+    fn spawn_wallpaper_scan(model: gtk4::StringList, filter: gtk4::CustomFilter) {
+        let (wall_tx, wall_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = wall_tx.send(crate::surfaces::wallpaper::list_wallpapers());
+        });
+        glib::timeout_add_local(Duration::from_millis(40), move || {
+            match wall_rx.try_recv() {
+                Ok(paths) => {
+                    let next: Vec<String> = paths
+                        .into_iter()
+                        .filter_map(|p| p.to_str().map(str::to_owned))
+                        .collect();
+                    let n = model.n_items();
+                    let unchanged = n as usize == next.len()
+                        && (0..n).all(|i| {
+                            model
+                                .string(i)
+                                .is_some_and(|s| s.as_str() == next[i as usize])
+                        });
+                    if !unchanged {
+                        let refs: Vec<&str> = next.iter().map(String::as_str).collect();
+                        model.splice(0, n, &refs);
+                        filter.changed(gtk4::FilterChange::Different);
                     }
+                    glib::ControlFlow::Break
                 }
-                filter_for_scan.changed(gtk4::FilterChange::Different);
-                glib::ControlFlow::Break
+                Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => glib::ControlFlow::Break,
             }
-            Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => glib::ControlFlow::Break,
-        }
-    });
+        });
+    }
+
+    let _current_path = cur_wall.clone();
+    spawn_wallpaper_scan(wallpaper_model.clone(), wallpaper_filter.clone());
+    {
+        let model_map = wallpaper_model.clone();
+        let filter_map = wallpaper_filter.clone();
+        wall_tab.connect_map(move |_| {
+            spawn_wallpaper_scan(model_map.clone(), filter_map.clone());
+        });
+    }
     {
         let monitor = Rc::clone(&monitor_name);
         let mon_lbl = monitor_label.downgrade();

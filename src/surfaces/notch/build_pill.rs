@@ -43,22 +43,30 @@ pub(super) fn build_pill(
         // con cover-scale a alpha 0.5 en ≤384 px). Decodificar el wallpaper
         // nativo (2548×1596 ≈ 16 MiB + glycin ≈ 12 MiB por monitor) para este
         // fondo era el mayor desperdicio de memoria del shell.
-        let wp_pb = crate::surfaces::wallpaper::resolve_wallpaper_path()
-            .and_then(|p| crate::surfaces::wallpaper::wallpaper_thumbnail(&p, 512));
+        let wp_cache: Rc<RefCell<(Option<std::path::PathBuf>, Option<gtk4::gdk_pixbuf::Pixbuf>)>> =
+            Rc::new(RefCell::new((None, None)));
         let art_c = Rc::clone(mpris_art_cache);
         let has_pl = Rc::clone(default_view_has_player);
         let show_m = Rc::clone(show_mpris_view);
         let mon_f = Rc::clone(monitor_focused);
         wp_area.set_draw_func(move |_, cr, w, h| {
+            let current_wp = crate::surfaces::wallpaper::resolve_wallpaper_path();
+            if wp_cache.borrow().0 != current_wp {
+                let pb = current_wp
+                    .as_deref()
+                    .and_then(|p| crate::surfaces::wallpaper::wallpaper_thumbnail(p, 512));
+                *wp_cache.borrow_mut() = (current_wp, pb);
+            }
+            let wp_guard = wp_cache.borrow();
             let art_guard = art_c.borrow();
             let (pb_opt, is_art) = if has_pl.get() && show_m.get() {
                 if let Some((_, _, ref apb)) = *art_guard {
                     (Some(apb), true)
                 } else {
-                    (wp_pb.as_ref(), false)
+                    (wp_guard.1.as_ref(), false)
                 }
             } else {
-                (wp_pb.as_ref(), false)
+                (wp_guard.1.as_ref(), false)
             };
             let _ = mon_f;
             if let Some(pb) = pb_opt {
