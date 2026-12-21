@@ -201,7 +201,7 @@ fn resolve_wallpaper_path(monitor: Option<&str>) -> Option<PathBuf> {
         }
     }
     let wallpapers_dir = home.join(".local/share/wiredos/wallpapers");
-    let default_lain = wallpapers_dir.join("lain_wired_hd.jpg");
+    let default_lain = wallpapers_dir.join("lain_wired.jpg");
     if default_lain.is_file() {
         return Some(default_lain);
     }
