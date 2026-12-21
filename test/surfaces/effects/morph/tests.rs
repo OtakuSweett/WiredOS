@@ -153,3 +153,48 @@ fn progressive_morph_samples_multiple_intermediate_steps_and_never_stretches_bas
         crate::surfaces::notch::default_view_target_width(false, false, false, false, false, 16);
     assert!(f64::from(pill_rest) < dash.0 * 0.5);
 }
+
+#[test]
+fn close_to_base_keeps_silhouette_opaque_while_shrinking_and_fades_content() {
+    let (s0, b0) = super::morph_opacities(super::MorphTransitionKind::CloseToBase, 0.0);
+    assert!((s0 - 1.0).abs() < 1e-9);
+    assert!(b0.abs() < 1e-9);
+
+    for step in 1..=7 {
+        let t = f64::from(step) / 10.0;
+        let (slot_op, base_op) = super::morph_opacities(super::MorphTransitionKind::CloseToBase, t);
+        assert!(
+            (slot_op - 1.0).abs() < 1e-9,
+            "silhouette must remain opaque during shrink at t={t}: slot={slot_op}"
+        );
+        assert!(
+            base_op.abs() < 1e-9,
+            "base notch should stay hidden behind solid silhouette at t={t}: base={base_op}"
+        );
+    }
+
+    for step in 0..=20 {
+        let t = f64::from(step) / 20.0;
+        let (slot_op, base_op) = super::morph_opacities(super::MorphTransitionKind::CloseToBase, t);
+        assert!(
+            (slot_op + base_op - 1.0).abs() < 1e-9,
+            "slot + base must preserve full visibility at t={t}: {slot_op} + {base_op}"
+        );
+    }
+
+    let (s1, b1) = super::morph_opacities(super::MorphTransitionKind::CloseToBase, 1.0);
+    assert!(s1.abs() < 1e-9);
+    assert!((b1 - 1.0).abs() < 1e-9);
+
+    let c0 = super::morph_content_opacity(super::MorphTransitionKind::CloseToBase, 0.0);
+    let c_mid = super::morph_content_opacity(super::MorphTransitionKind::CloseToBase, 0.25);
+    let c1 = super::morph_content_opacity(super::MorphTransitionKind::CloseToBase, 1.0);
+    assert!((c0 - 1.0).abs() < 1e-9);
+    assert!(c_mid < c0 && c_mid > 0.0);
+    assert!(c1.abs() < 1e-9);
+
+    let open_end = super::morph_content_opacity(super::MorphTransitionKind::OpenFromBase, 1.0);
+    assert!((open_end - 1.0).abs() < 1e-9);
+    let direct_mid = super::morph_content_opacity(super::MorphTransitionKind::DirectSwitch, 0.5);
+    assert!((direct_mid - 1.0).abs() < 1e-9);
+}

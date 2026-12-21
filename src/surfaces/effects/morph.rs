@@ -73,7 +73,9 @@ pub(crate) enum MorphTransitionKind {
 /// - `OpenFromBase`: crossfades base Notch out while the island fades in.
 /// - `DirectSwitch` (`Isla A -> Isla B`): keeps `morph_slot` at `1.0` and
 ///   `base_notch` at `0.0` so switching islands never bounces through Notch base.
-/// - `CloseToBase`: fades the island out and restores the base Notch.
+/// - `CloseToBase`: keeps the morph silhouette opaque throughout the shrink
+///   and cross-fades smoothly into the base Notch over the final tail so the
+///   collapse animation is never hidden or blank.
 pub(crate) fn morph_opacities(kind: MorphTransitionKind, t: f64) -> (f64, f64) {
     let t = t.clamp(0.0, 1.0);
     match kind {
@@ -84,10 +86,24 @@ pub(crate) fn morph_opacities(kind: MorphTransitionKind, t: f64) -> (f64, f64) {
         }
         MorphTransitionKind::DirectSwitch => (1.0, 0.0),
         MorphTransitionKind::CloseToBase => {
-            let slot = 1.0 - notch_out_quart((t * 2.0).min(1.0));
-            let base = (1.0 - slot * 1.5).clamp(0.0, 1.0);
+            let fade_t = ((t - 0.72) / 0.28).clamp(0.0, 1.0);
+            let smooth = fade_t * fade_t * (3.0 - 2.0 * fade_t);
+            let slot = 1.0 - smooth;
+            let base = smooth;
             (slot, base)
         }
+    }
+}
+
+/// Opacity curve for the inner module content (`clip`/`stack`) inside the
+/// morph silhouette: fades the module UI out early during close while keeping
+/// the black container silhouette solid as it shrinks to the closed pill.
+pub(crate) fn morph_content_opacity(kind: MorphTransitionKind, t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    match kind {
+        MorphTransitionKind::OpenFromBase => notch_out_quart((t * 1.4).min(1.0)),
+        MorphTransitionKind::DirectSwitch => 1.0,
+        MorphTransitionKind::CloseToBase => 1.0 - notch_out_quart((t * 2.0).min(1.0)),
     }
 }
 
@@ -624,6 +640,7 @@ impl MorphHost {
         self.stack.set_visible_child_name(name);
         self.stack.set_visible(true);
         self.clip.set_visible(true);
+        self.clip.set_opacity(if was_open { 1.0 } else { 0.0 });
         *self.current.borrow_mut() = Some(name.to_string());
 
         let cfg = self.config.borrow().clone();
@@ -828,11 +845,23 @@ impl MorphHost {
             if me.current.borrow().is_some() || me.anim.borrow().r#gen != close_gen {
                 return;
             }
-            if let Some(ov) = me.active_overlay.borrow_mut().take() {
+            if me.active_overlay.borrow().is_some() || me.active_notch.borrow().is_some() {
                 eprintln!(
                     "[WiredOS] morph watchdog: close animation stalled -> forcing overlay hide"
                 );
-                ov.hide();
+                popdown_descendant_popovers(me.stack.upcast_ref());
+                me.stack.set_visible(false);
+                me.stack.set_size_request(1, 1);
+                me.clip.set_visible(false);
+                if me.clip.parent().is_some() {
+                    me.clip.unparent();
+                }
+                if let Some(notch) = me.active_notch.borrow_mut().take() {
+                    notch.finish_morph_close();
+                }
+                if let Some(ov) = me.active_overlay.borrow_mut().take() {
+                    ov.hide();
+                }
             }
         });
     }
@@ -897,6 +926,8 @@ impl MorphHost {
                 a.r = to.2;
             }
             let (slot_op, base_op) = morph_opacities(kind, 1.0);
+            let content_op = morph_content_opacity(kind, 1.0);
+            self.clip.set_opacity(content_op);
             self.apply(to.0, to.1, slot_op, base_op, to.2);
             if let Some(d) = done {
                 d();
@@ -924,7 +955,7 @@ impl MorphHost {
                 return glib::ControlFlow::Break;
             };
             let now = clock.frame_time();
-            let (w, h, r, slot_op, base_op, finished) = {
+            let (w, h, r, slot_op, base_op, content_op, finished) = {
                 let mut a = me.anim.borrow_mut();
                 if a.r#gen != r#gen {
                     return glib::ControlFlow::Break;
@@ -938,8 +969,10 @@ impl MorphHost {
                 a.h = h;
                 a.r = r;
                 let (slot_op, base_op) = morph_opacities(a.kind, t);
-                (a.w, a.h, a.r, slot_op, base_op, t >= 1.0)
+                let content_op = morph_content_opacity(a.kind, t);
+                (a.w, a.h, a.r, slot_op, base_op, content_op, t >= 1.0)
             };
+            me.clip.set_opacity(content_op);
             me.apply(w, h, slot_op, base_op, r);
             if finished {
                 if let Some(d) = &done {
