@@ -64,8 +64,9 @@ pub(super) fn wire_mpris_listener(
                 sm.set(shared_show);
             }
             if track.dbus_name != last_mpris_bus {
+                let was_empty = last_mpris_bus.is_empty();
                 last_mpris_bus = track.dbus_name.clone();
-                if !track.dbus_name.is_empty() && !shared_show {
+                if was_empty && !track.dbus_name.is_empty() && !shared_show {
                     MprisService::set_show_mpris(true);
                     if let Some(sm) = show_mpris_mpris.upgrade() {
                         sm.set(true);
@@ -102,8 +103,7 @@ pub(super) fn wire_mpris_listener(
             }
             // Keep the in-pill transport row in sync with player state
             if let Some(st_rc) = ctl_state_w.upgrade() {
-                {
-                    let mut st = st_rc.borrow_mut();
+                if let Ok(mut st) = st_rc.try_borrow_mut() {
                     st.is_playing = track.is_playing;
                     st.can_pause = track.can_pause;
                     st.can_prev = track.can_go_previous;
@@ -118,18 +118,20 @@ pub(super) fn wire_mpris_listener(
                     st.dbus_name = track.dbus_name.clone();
                     st.identity = track.identity.clone();
                 }
-                *ctl_mode_glyph_w.borrow_mut() =
-                    Some(crate::surfaces::lockscreen::lock_player_mode_icon(
+                if let Ok(mut mg) = ctl_mode_glyph_w.try_borrow_mut() {
+                    *mg = Some(crate::surfaces::lockscreen::lock_player_mode_icon(
                         track.shuffle,
                         &track.loop_status,
                     ));
-                *ctl_player_glyph_w.borrow_mut() =
-                    Some(crate::surfaces::lockscreen::lock_player_icon(
+                }
+                if let Ok(mut pg) = ctl_player_glyph_w.try_borrow_mut() {
+                    *pg = Some(crate::surfaces::lockscreen::lock_player_icon(
                         &track.dbus_name,
                         &track.desktop_entry,
                         &track.identity,
                         false,
                     ));
+                }
                 let mode_dim = !(track.shuffle_supported || track.loop_supported)
                     || (!track.shuffle
                         && track.loop_status != "Track"
@@ -173,7 +175,9 @@ pub(super) fn wire_mpris_listener(
                     .unwrap_or(!cache_key.is_empty());
                 if changed {
                     if cache_key.is_empty() {
-                        *cache_rc.borrow_mut() = None;
+                        if let Ok(mut cg) = cache_rc.try_borrow_mut() {
+                            *cg = None;
+                        }
                         if let Some(wp) = wp_mpris.upgrade() {
                             wp.queue_draw();
                         }
@@ -181,13 +185,13 @@ pub(super) fn wire_mpris_listener(
                             ca.queue_draw();
                         }
                     } else {
-                        // Store placeholder key immediately to avoid duplicate fetches while in flight.
-                        let prev_pbs = cache_rc
-                            .borrow()
-                            .as_ref()
-                            .map(|(_, s, b)| (s.clone(), b.clone()));
-                        if let Some((s, b)) = prev_pbs {
-                            *cache_rc.borrow_mut() = Some((cache_key.clone(), s, b));
+                        // Record the expected key immediately so in-flight
+                        // fetches for a previous player cannot overwrite it.
+                        if let Ok(mut cg) = cache_rc.try_borrow_mut() {
+                            let prev_pbs = cg.as_ref().map(|(_, s, b)| (s.clone(), b.clone()));
+                            if let Some((s, b)) = prev_pbs {
+                                *cg = Some((cache_key.clone(), s, b));
+                            }
                         }
                         let cache_w = Rc::downgrade(&cache_rc);
                         let wp_w = wp_mpris.clone();
@@ -205,7 +209,27 @@ pub(super) fn wire_mpris_listener(
                             if let (Some((sharp, blurred)), Some(c_rc)) =
                                 (pb_opt, cache_w.upgrade())
                             {
-                                *c_rc.borrow_mut() = Some((expected_key, sharp, blurred));
+                                let current_key = c_rc
+                                    .try_borrow()
+                                    .ok()
+                                    .and_then(|g| g.as_ref().map(|(k, _, _)| k.clone()));
+                                // Accept only if no newer player/track cleared or replaced the key.
+                                let still_valid = current_key.is_none()
+                                    || current_key.as_deref() == Some(expected_key.as_str());
+                                if !still_valid {
+                                    return;
+                                }
+                                // Re-verify against the live active track URL in case a fast switch
+                                // cleared cache before this future resumed.
+                                let live_key = crate::surfaces::dashboard::artwork_cache_key(
+                                    MprisService::get_current_track().artwork_url.trim(),
+                                );
+                                if live_key != expected_key {
+                                    return;
+                                }
+                                if let Ok(mut cg) = c_rc.try_borrow_mut() {
+                                    *cg = Some((expected_key, sharp, blurred));
+                                }
                                 if let Some(wp) = wp_w.upgrade() {
                                     wp.queue_draw();
                                 }

@@ -211,12 +211,25 @@ impl LockScreenSurface {
         let players_rx = Rc::new(RefCell::new(MprisService::subscribe_players()));
         {
             let st_weak = Rc::downgrade(state);
-            let mpris_timer_active = Rc::new(Cell::new(false));
+            let watch_timer: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
+            let tick_timer: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
             state.window.connect_visible_notify(move |win| {
-                if !win.is_visible() || mpris_timer_active.get() {
+                if !win.is_visible() {
+                    if let Ok(mut s) = watch_timer.try_borrow_mut()
+                        && let Some(id) = s.take()
+                    {
+                        crate::shell::animation::safe_remove_source(id);
+                    }
+                    if let Ok(mut s) = tick_timer.try_borrow_mut()
+                        && let Some(id) = s.take()
+                    {
+                        crate::shell::animation::safe_remove_source(id);
+                    }
                     return;
                 }
-                mpris_timer_active.set(true);
+                if watch_timer.try_borrow().is_ok_and(|s| s.is_some()) {
+                    return;
+                }
                 if let Some(st) = st_weak.upgrade() {
                     let track = track_rx.borrow_mut().borrow_and_update().clone();
                     Self::apply_mpris_track(&st, track);
@@ -226,13 +239,18 @@ impl LockScreenSurface {
                 let st_w1 = st_weak.clone();
                 let t_rx = Rc::clone(&track_rx);
                 let p_rx = Rc::clone(&players_rx);
-                let active_1 = Rc::clone(&mpris_timer_active);
-                glib::timeout_add_local(Duration::from_millis(120), move || {
+                let watch_clear = Rc::clone(&watch_timer);
+                let id1 = glib::timeout_add_local(Duration::from_millis(120), move || {
                     let Some(st) = st_w1.upgrade() else {
+                        if let Ok(mut s) = watch_clear.try_borrow_mut() {
+                            *s = None;
+                        }
                         return glib::ControlFlow::Break;
                     };
                     if !st.window.is_visible() {
-                        active_1.set(false);
+                        if let Ok(mut s) = watch_clear.try_borrow_mut() {
+                            *s = None;
+                        }
                         return glib::ControlFlow::Break;
                     }
                     if t_rx.borrow().has_changed().unwrap_or(false) {
@@ -245,20 +263,35 @@ impl LockScreenSurface {
                     }
                     glib::ControlFlow::Continue
                 });
+                if let Ok(mut s) = watch_timer.try_borrow_mut() {
+                    *s = Some(id1);
+                }
                 let st_w2 = st_weak.clone();
-                glib::timeout_add_local(Duration::from_secs(1), move || {
+                let tick_clear = Rc::clone(&tick_timer);
+                let id2 = glib::timeout_add_local(Duration::from_secs(1), move || {
                     let Some(st) = st_w2.upgrade() else {
+                        if let Ok(mut s) = tick_clear.try_borrow_mut() {
+                            *s = None;
+                        }
                         return glib::ControlFlow::Break;
                     };
                     if !st.window.is_visible() {
+                        if let Ok(mut s) = tick_clear.try_borrow_mut() {
+                            *s = None;
+                        }
                         return glib::ControlFlow::Break;
                     }
-                    if st.player.track.borrow().is_playing {
-                        *st.player.track.borrow_mut() = MprisService::get_current_track();
+                    let live = MprisService::get_current_track();
+                    let active_bus = st.player.track.borrow().dbus_name.clone();
+                    if !active_bus.is_empty() && live.dbus_name == active_bus && live.is_playing {
+                        *st.player.track.borrow_mut() = live;
                         st.player.slider_area.queue_draw();
                     }
                     glib::ControlFlow::Continue
                 });
+                if let Ok(mut s) = tick_timer.try_borrow_mut() {
+                    *s = Some(id2);
+                }
             });
         }
     }

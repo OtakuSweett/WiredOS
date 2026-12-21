@@ -31,7 +31,13 @@ pub fn parse_mpris_micros(val: &zbus::zvariant::OwnedValue) -> Option<i64> {
 
 impl MprisService {
     pub(super) async fn refresh(connection: &zbus::Connection) {
+        use std::time::Duration;
         use zbus::Proxy;
+        const PLAYER_QUERY_TIMEOUT: Duration = Duration::from_millis(800);
+        let refresh_gen = MPRIS_STATE
+            .get()
+            .and_then(|s| s.read().ok().map(|st| st.selection_gen))
+            .unwrap_or(0);
         let Ok(bus) = Proxy::new(
             connection,
             "org.freedesktop.DBus",
@@ -42,7 +48,12 @@ impl MprisService {
         else {
             return;
         };
-        let Ok(names) = bus.call::<_, _, Vec<String>>("ListNames", &()).await else {
+        let Ok(Ok(names)) = tokio::time::timeout(
+            PLAYER_QUERY_TIMEOUT,
+            bus.call::<_, _, Vec<String>>("ListNames", &()),
+        )
+        .await
+        else {
             return;
         };
         // players are hidden unless `Config.bar.enableFirefoxPlayer` is on.
@@ -54,166 +65,157 @@ impl MprisService {
             .filter(|n| n.starts_with("org.mpris.MediaPlayer2."))
             .filter(|n| !is_hidden_mpris_player(n, enable_firefox))
         {
-            let Ok(player) = Proxy::new(
-                connection,
-                name.as_str(),
-                "/org/mpris/MediaPlayer2",
-                "org.mpris.MediaPlayer2.Player",
-            )
-            .await
-            else {
-                continue;
-            };
-            let status = player
-                .get_property::<String>("PlaybackStatus")
-                .await
-                .unwrap_or_default();
-            let can_play = player
-                .get_property::<bool>("CanPlay")
-                .await
-                .unwrap_or(false);
-            let can_pause = player
-                .get_property::<bool>("CanPause")
-                .await
-                .unwrap_or(false);
-            let can_go_previous = player
-                .get_property::<bool>("CanGoPrevious")
-                .await
-                .unwrap_or(false);
-            let can_go_next = player
-                .get_property::<bool>("CanGoNext")
-                .await
-                .unwrap_or(false);
-            let can_control = player
-                .get_property::<bool>("CanControl")
-                .await
-                .unwrap_or(false);
-            let can_seek = player
-                .get_property::<bool>("CanSeek")
-                .await
-                .unwrap_or(false);
-            let position_us = player
-                .get_property::<zbus::zvariant::OwnedValue>("Position")
-                .await
-                .ok()
-                .and_then(|v| parse_mpris_micros(&v))
-                .unwrap_or(0);
-            let shuffle = player.get_property::<bool>("Shuffle").await;
-            let shuffle_supported = can_control && shuffle.is_ok();
-            let shuffle = shuffle.unwrap_or(false);
-            let loop_status = player.get_property::<String>("LoopStatus").await;
-            let loop_supported = can_control && loop_status.is_ok();
-            let loop_status = loop_status.unwrap_or_else(|_| "None".to_owned());
-            let (identity, desktop_entry) = match Proxy::new(
-                connection,
-                name.as_str(),
-                "/org/mpris/MediaPlayer2",
-                "org.mpris.MediaPlayer2",
-            )
-            .await
-            {
-                Ok(root_proxy) => (
-                    root_proxy
-                        .get_property::<String>("Identity")
-                        .await
-                        .unwrap_or_default(),
-                    root_proxy
-                        .get_property::<String>("DesktopEntry")
-                        .await
-                        .unwrap_or_default(),
-                ),
-                Err(_) => (String::new(), String::new()),
-            };
-            let metadata = player
-                .get_property::<std::collections::HashMap<String, zbus::zvariant::OwnedValue>>(
-                    "Metadata",
+            let player_fut = async {
+                let player = Proxy::new(
+                    connection,
+                    name.as_str(),
+                    "/org/mpris/MediaPlayer2",
+                    "org.mpris.MediaPlayer2.Player",
                 )
                 .await
-                .unwrap_or_default();
-            let title = metadata
-                .get("xesam:title")
-                .and_then(|v| String::try_from(v.clone()).ok())
-                .unwrap_or_default();
-            let artist = metadata
-                .get("xesam:artist")
-                .and_then(|v| Vec::<String>::try_from(v.clone()).ok())
-                .unwrap_or_default()
-                .join(", ");
-            let album = metadata
-                .get("xesam:album")
-                .and_then(|v| String::try_from(v.clone()).ok())
-                .unwrap_or_default();
-            let artwork_url = metadata
-                .get("mpris:artUrl")
-                .and_then(|v| String::try_from(v.clone()).ok())
-                .unwrap_or_default();
-            let duration_us = metadata
-                .get("mpris:length")
-                .and_then(parse_mpris_micros)
-                .unwrap_or(0);
-            let track_id = metadata
-                .get("mpris:trackid")
-                .and_then(|v| {
-                    zbus::zvariant::OwnedObjectPath::try_from(v.clone())
-                        .map(|p| p.to_string())
-                        .ok()
-                        .or_else(|| String::try_from(v.clone()).ok())
+                .ok()?;
+                let status = player
+                    .get_property::<String>("PlaybackStatus")
+                    .await
+                    .unwrap_or_default();
+                let can_play = player
+                    .get_property::<bool>("CanPlay")
+                    .await
+                    .unwrap_or(false);
+                let can_pause = player
+                    .get_property::<bool>("CanPause")
+                    .await
+                    .unwrap_or(false);
+                let can_go_previous = player
+                    .get_property::<bool>("CanGoPrevious")
+                    .await
+                    .unwrap_or(false);
+                let can_go_next = player
+                    .get_property::<bool>("CanGoNext")
+                    .await
+                    .unwrap_or(false);
+                let can_control = player
+                    .get_property::<bool>("CanControl")
+                    .await
+                    .unwrap_or(false);
+                let can_seek = player
+                    .get_property::<bool>("CanSeek")
+                    .await
+                    .unwrap_or(false);
+                let position_us = player
+                    .get_property::<zbus::zvariant::OwnedValue>("Position")
+                    .await
+                    .ok()
+                    .and_then(|v| parse_mpris_micros(&v))
+                    .unwrap_or(0);
+                let shuffle = player.get_property::<bool>("Shuffle").await;
+                let shuffle_supported = can_control && shuffle.is_ok();
+                let shuffle = shuffle.unwrap_or(false);
+                let loop_status = player.get_property::<String>("LoopStatus").await;
+                let loop_supported = can_control && loop_status.is_ok();
+                let loop_status = loop_status.unwrap_or_else(|_| "None".to_owned());
+                let (identity, desktop_entry) = match Proxy::new(
+                    connection,
+                    name.as_str(),
+                    "/org/mpris/MediaPlayer2",
+                    "org.mpris.MediaPlayer2",
+                )
+                .await
+                {
+                    Ok(root_proxy) => (
+                        root_proxy
+                            .get_property::<String>("Identity")
+                            .await
+                            .unwrap_or_default(),
+                        root_proxy
+                            .get_property::<String>("DesktopEntry")
+                            .await
+                            .unwrap_or_default(),
+                    ),
+                    Err(_) => (String::new(), String::new()),
+                };
+                let metadata = player
+                    .get_property::<std::collections::HashMap<String, zbus::zvariant::OwnedValue>>(
+                        "Metadata",
+                    )
+                    .await
+                    .unwrap_or_default();
+                let title = metadata
+                    .get("xesam:title")
+                    .and_then(|v| String::try_from(v.clone()).ok())
+                    .unwrap_or_default();
+                let artist = metadata
+                    .get("xesam:artist")
+                    .and_then(|v| Vec::<String>::try_from(v.clone()).ok())
+                    .unwrap_or_default()
+                    .join(", ");
+                let album = metadata
+                    .get("xesam:album")
+                    .and_then(|v| String::try_from(v.clone()).ok())
+                    .unwrap_or_default();
+                let artwork_url = metadata
+                    .get("mpris:artUrl")
+                    .and_then(|v| String::try_from(v.clone()).ok())
+                    .unwrap_or_default();
+                let duration_us = metadata
+                    .get("mpris:length")
+                    .and_then(parse_mpris_micros)
+                    .unwrap_or(0);
+                let track_id = metadata
+                    .get("mpris:trackid")
+                    .and_then(|v| {
+                        zbus::zvariant::OwnedObjectPath::try_from(v.clone())
+                            .map(|p| p.to_string())
+                            .ok()
+                            .or_else(|| String::try_from(v.clone()).ok())
+                    })
+                    .unwrap_or_default();
+                let track = MprisTrack {
+                    dbus_name: name.clone(),
+                    title,
+                    artist,
+                    album,
+                    identity,
+                    desktop_entry,
+                    artwork_url,
+                    track_id,
+                    position_us,
+                    duration_us,
+                    can_seek,
+                    position_sampled_at: Some(Instant::now()),
+                    can_toggle_playing: can_toggle_playback(&status, can_play, can_pause),
+                    can_play,
+                    can_pause,
+                    can_go_previous,
+                    can_go_next,
+                    shuffle_supported,
+                    loop_supported,
+                    shuffle,
+                    loop_status,
+                    is_playing: status == "Playing",
+                };
+                Some(MprisPlayer {
+                    dbus_name: name.clone(),
+                    track,
                 })
-                .unwrap_or_default();
-            let track = MprisTrack {
-                dbus_name: name.clone(),
-                title,
-                artist,
-                album,
-                identity,
-                desktop_entry,
-                artwork_url,
-                track_id,
-                position_us,
-                duration_us,
-                can_seek,
-                position_sampled_at: Some(Instant::now()),
-                can_toggle_playing: can_toggle_playback(&status, can_play, can_pause),
-                can_play,
-                can_pause,
-                can_go_previous,
-                can_go_next,
-                shuffle_supported,
-                loop_supported,
-                shuffle,
-                loop_status,
-                is_playing: status == "Playing",
             };
-            players.push(MprisPlayer {
-                dbus_name: name,
-                track,
-            });
+            if let Ok(Some(player)) = tokio::time::timeout(PLAYER_QUERY_TIMEOUT, player_fut).await {
+                players.push(player);
+            }
         }
         if let Some(state) = MPRIS_STATE.get()
             && let Ok(mut state) = state.write()
+            && let Some((track_opt, players_opt)) =
+                apply_refresh_snapshot(&mut state, players, refresh_gen)
         {
-            let selected = choose_player_index(
-                &players,
-                state.preferred_bus.as_deref(),
-                state.player_bus.as_deref(),
-            );
-            let selected_player = selected.and_then(|index| players.get(index)).cloned();
-            state.players = players;
-            state.player_bus = selected_player
+            let players_changed = players_opt
                 .as_ref()
-                .map(|player| player.dbus_name.clone());
-            let track = selected_player
-                .map(|player| player.track)
-                .unwrap_or_default();
-            let changed = state.track != track;
-            state.track = track.clone();
-            let players = player_info(&state);
-            let players_changed = *player_sender().borrow() != players;
+                .is_some_and(|p| *player_sender().borrow() != *p);
             drop(state);
-            if changed {
+            if let Some(track) = track_opt {
                 track_sender().send_replace(track);
             }
-            if players_changed {
+            if players_changed && let Some(players) = players_opt {
                 player_sender().send_replace(players);
             }
         }

@@ -295,3 +295,70 @@ fn mpris_shared_show_state_syncs_notch_and_dashboard_bidirectionally() {
     assert!(*rx_notch.borrow_and_update());
     assert!(*rx_dash.borrow_and_update());
 }
+
+#[test]
+fn stale_refresh_snapshot_and_late_artwork_from_previous_player_are_discarded() {
+    use super::mpris::{apply_refresh_snapshot, is_current_art_key};
+
+    let mut player_a = player("org.mpris.MediaPlayer2.playerA", true);
+    player_a.track.title = "Song A".into();
+    player_a.track.position_us = 50_000_000;
+    player_a.track.duration_us = 180_000_000;
+
+    let mut player_b = player("org.mpris.MediaPlayer2.playerB", false);
+    player_b.track.title = "Song B".into();
+    player_b.track.position_us = 10_000_000;
+    player_b.track.duration_us = 120_000_000;
+
+    let mut state = MprisState {
+        track: player_a.track.clone(),
+        player_bus: Some("org.mpris.MediaPlayer2.playerA".into()),
+        preferred_bus: Some("org.mpris.MediaPlayer2.playerA".into()),
+        players: vec![player_a.clone(), player_b.clone()],
+        selection_gen: 1,
+    };
+
+    // User switches A -> B (selection_gen bumps to 2).
+    state.selection_gen = state.selection_gen.wrapping_add(1);
+    state.preferred_bus = Some("org.mpris.MediaPlayer2.playerB".into());
+    state.player_bus = Some("org.mpris.MediaPlayer2.playerB".into());
+    state.track = player_b.track.clone();
+
+    // Late refresh started at gen=1 (with A still advancing to 55s) must be dropped.
+    let mut stale_a = player_a.clone();
+    stale_a.track.position_us = 55_000_000;
+    assert!(apply_refresh_snapshot(&mut state, vec![stale_a, player_b.clone()], 1).is_none());
+    assert_eq!(state.track.dbus_name, "org.mpris.MediaPlayer2.playerB");
+    assert_eq!(state.track.position_us, 10_000_000);
+    assert!(!state.track.is_playing);
+
+    // Fresh refresh at gen=2 applies B cleanly.
+    let mut fresh_b = player_b.clone();
+    fresh_b.track.position_us = 10_500_000;
+    let applied = apply_refresh_snapshot(&mut state, vec![player_a.clone(), fresh_b], 2);
+    assert!(applied.is_some());
+    assert_eq!(state.track.dbus_name, "org.mpris.MediaPlayer2.playerB");
+    assert_eq!(state.track.position_us, 10_500_000);
+
+    // Switch back B -> A (gen=3); stale gen=2 snapshot must be dropped.
+    state.selection_gen = state.selection_gen.wrapping_add(1);
+    state.preferred_bus = Some("org.mpris.MediaPlayer2.playerA".into());
+    state.player_bus = Some("org.mpris.MediaPlayer2.playerA".into());
+    state.track = player_a.track.clone();
+    assert!(
+        apply_refresh_snapshot(&mut state, vec![player_a.clone(), player_b.clone()], 2).is_none()
+    );
+    assert_eq!(state.track.dbus_name, "org.mpris.MediaPlayer2.playerA");
+    assert!(state.track.is_playing);
+
+    // Late artwork fetch from player A must not overwrite player B's key or cleared state.
+    assert!(is_current_art_key(
+        Some("file:///b.jpg#1"),
+        "file:///b.jpg#1"
+    ));
+    assert!(!is_current_art_key(
+        Some("file:///b.jpg#1"),
+        "file:///a.jpg#1"
+    ));
+    assert!(!is_current_art_key(None, "file:///a.jpg#1"));
+}

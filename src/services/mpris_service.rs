@@ -299,6 +299,7 @@ impl MprisService {
             });
             let next = next_player_index(current, state.players.len(), direction)?;
             let player = state.players[next].clone();
+            state.selection_gen = state.selection_gen.wrapping_add(1);
             state.player_bus = Some(player.dbus_name.clone());
             state.preferred_bus = Some(player.dbus_name.clone());
             state.track = player.track;
@@ -335,6 +336,7 @@ impl MprisService {
                 cycle_mpris_or_window_step(show_mpris, current, state.players.len());
             let selected = next_idx.and_then(|idx| {
                 let player = state.players.get(idx)?.clone();
+                state.selection_gen = state.selection_gen.wrapping_add(1);
                 state.player_bus = Some(player.dbus_name.clone());
                 state.preferred_bus = Some(player.dbus_name.clone());
                 state.track = player.track;
@@ -377,6 +379,7 @@ impl MprisService {
         if let Some(state) = MPRIS_STATE.get()
             && let Ok(mut state) = state.write()
         {
+            state.selection_gen = state.selection_gen.wrapping_add(1);
             state.preferred_bus = Some(bus.clone());
             let selected = state
                 .players

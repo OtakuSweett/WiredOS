@@ -195,6 +195,47 @@ pub(super) struct MprisState {
     pub(super) player_bus: Option<String>,
     pub(super) preferred_bus: Option<String>,
     pub(super) players: Vec<MprisPlayer>,
+    /// Monotonically incremented whenever the user explicitly selects/cycles
+    /// a player so in-flight D-Bus refreshes from an earlier selection cannot
+    /// overwrite the newly selected player's state or position.
+    pub(super) selection_gen: u64,
+}
+
+/// Applies a completed D-Bus refresh snapshot only if it matches the current
+/// `selection_gen`. Returns `None` when a player switch superseded the refresh
+/// while it was in flight.
+pub(super) fn apply_refresh_snapshot(
+    state: &mut MprisState,
+    players: Vec<MprisPlayer>,
+    refresh_gen: u64,
+) -> Option<(Option<MprisTrack>, Option<Vec<MprisPlayerInfo>>)> {
+    if state.selection_gen != refresh_gen {
+        return None;
+    }
+    let selected = choose_player_index(
+        &players,
+        state.preferred_bus.as_deref(),
+        state.player_bus.as_deref(),
+    );
+    let selected_player = selected.and_then(|index| players.get(index)).cloned();
+    state.players = players;
+    state.player_bus = selected_player
+        .as_ref()
+        .map(|player| player.dbus_name.clone());
+    let track = selected_player
+        .map(|player| player.track)
+        .unwrap_or_default();
+    let changed = state.track != track;
+    state.track = track.clone();
+    let info = player_info(state);
+    Some((changed.then_some(track), Some(info)))
+}
+
+/// Returns `true` when an async artwork fetch matches the still-active cache
+/// key, guarding against late responses from a previous MPRIS player.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(super) fn is_current_art_key(current_key: Option<&str>, expected_key: &str) -> bool {
+    current_key == Some(expected_key)
 }
 
 pub(super) enum MprisCommand {

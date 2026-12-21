@@ -402,7 +402,7 @@ pub(super) fn build_player_column(
     // Track watch loop: metadata, opacities, icons, seek, rotation state
     // transitions and artwork loading.
     let mut track_updates = MprisService::subscribe();
-    let current_art_key = Rc::new(RefCell::new((String::new(), String::new())));
+    let current_art_key = Rc::new(RefCell::new((String::new(), String::new(), String::new())));
     {
         let title_label = title_lbl.clone();
         let album_label = album_lbl.clone();
@@ -585,6 +585,11 @@ pub(super) fn build_player_column(
                     .unwrap_or_default();
                 let art_key_now = (
                     if has_active_now {
+                        track.dbus_name.clone()
+                    } else {
+                        String::new()
+                    },
+                    if has_active_now {
                         track.artwork_url.clone()
                     } else {
                         String::new()
@@ -592,15 +597,16 @@ pub(super) fn build_player_column(
                     wallpaper_key,
                 );
                 if *art_key.borrow() != art_key_now {
-                    *art_key.borrow_mut() = art_key_now.clone();
-                    let source = if !art_key_now.0.is_empty() {
-                        art_key_now.0.clone()
-                    } else {
+                    if let Ok(mut k) = art_key.try_borrow_mut() {
+                        *k = art_key_now.clone();
+                    }
+                    let source = if !art_key_now.1.is_empty() {
                         art_key_now.1.clone()
+                    } else {
+                        art_key_now.2.clone()
                     };
                     let has_source = !source.is_empty();
-                    {
-                        let mut art_state = art.borrow_mut();
+                    if let Ok(mut art_state) = art.try_borrow_mut() {
                         art_state.has_source = has_source;
                         if !has_source {
                             art_state.cover = None;
@@ -624,13 +630,14 @@ pub(super) fn build_player_column(
                                 .await
                                 .and_then(|pb| blur_mpris_background(&pb));
                             let full_pb = load_mpris_artwork(&source, 432).await;
-                            if *key.borrow() != expected {
+                            if key.try_borrow().ok().is_none_or(|k| *k != expected) {
                                 return;
                             }
-                            let mut art_state = art_state.borrow_mut();
-                            art_state.cover = cover_pb;
-                            art_state.blur = blur_pb;
-                            art_state.full = full_pb;
+                            if let Ok(mut art_state) = art_state.try_borrow_mut() {
+                                art_state.cover = cover_pb;
+                                art_state.blur = blur_pb;
+                                art_state.full = full_pb;
+                            }
                             bg.queue_draw();
                             cover.queue_draw();
                         });
@@ -652,53 +659,81 @@ pub(super) fn build_player_column(
     }
 
     // dashboard is hidden/closed) and playing (interpolated position between
-    // MPRIS updates).
+    // MPRIS updates). Updates both the seek arc and `duration_lbl` while
+    // guarding against hidden/window-view state and player switches.
     {
         let timer_id: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
         let timer_map = Rc::clone(&timer_id);
         let root_map = fp_root.downgrade();
         let seek_map = Rc::clone(&seek_bar);
         let dragging_map = Rc::clone(&dragging_seek);
+        let dur_lbl_map = duration_lbl.downgrade();
         fp_root.connect_map(move |_| {
-            if timer_map.borrow().is_some() {
+            if timer_map.try_borrow().is_ok_and(|s| s.is_some()) {
                 return;
             }
             let root_w = root_map.clone();
             let seek = Rc::clone(&seek_map);
             let dragging = Rc::clone(&dragging_map);
+            let dur_lbl_w = dur_lbl_map.clone();
             let timer_clear = Rc::clone(&timer_map);
             let id = glib::timeout_add_local(Duration::from_secs(1), move || {
                 let Some(root) = root_w.upgrade() else {
-                    *timer_clear.borrow_mut() = None;
+                    if let Ok(mut s) = timer_clear.try_borrow_mut() {
+                        *s = None;
+                    }
                     return glib::ControlFlow::Break;
                 };
                 if !root.is_mapped() {
-                    *timer_clear.borrow_mut() = None;
+                    if let Ok(mut s) = timer_clear.try_borrow_mut() {
+                        *s = None;
+                    }
                     return glib::ControlFlow::Break;
                 }
-                let track = MprisService::get_current_track();
-                if !track.is_playing || dragging.get() {
+                if !MprisService::get_show_mpris() {
                     return glib::ControlFlow::Continue;
                 }
-                let value = if !track.dbus_name.is_empty() && track.duration_us > 0 {
+                let track = MprisService::get_current_track();
+                if track.dbus_name.is_empty() || !track.is_playing || dragging.get() {
+                    return glib::ControlFlow::Continue;
+                }
+                let value = if track.duration_us > 0 {
                     (track.position_us as f64 / track.duration_us as f64).clamp(0.0, 1.0)
                 } else {
                     0.0
                 };
                 seek.set_value(value);
+                if let Some(lbl) = dur_lbl_w.upgrade() {
+                    let duration = format!(
+                        "{} / {}",
+                        format_player_time(track.position_us as f64 / 1_000_000.0),
+                        format_player_time(track.duration_us as f64 / 1_000_000.0)
+                    );
+                    if lbl.text().as_str() != duration {
+                        lbl.set_text(&duration);
+                    }
+                }
                 glib::ControlFlow::Continue
             });
-            *timer_map.borrow_mut() = Some(id);
+            if let Ok(mut s) = timer_map.try_borrow_mut() {
+                *s = Some(id);
+            } else {
+                crate::shell::animation::safe_remove_source(id);
+            }
         });
         let timer_unmap = Rc::clone(&timer_id);
         fp_root.connect_unmap(move |_| {
-            if let Some(id) = timer_unmap.borrow_mut().take() {
+            if let Ok(mut s) = timer_unmap.try_borrow_mut()
+                && let Some(id) = s.take()
+            {
                 crate::shell::animation::safe_remove_source(id);
             }
         });
         let timer_destroy = Rc::clone(&timer_id);
         fp_root.connect_destroy(move |_| {
-            if let Some(id) = timer_destroy.borrow_mut().take() {
+            if let Ok(mut s) = timer_destroy.try_borrow_mut()
+                && let Some(id) = s.take()
+            {
                 crate::shell::animation::safe_remove_source(id);
             }
         });
