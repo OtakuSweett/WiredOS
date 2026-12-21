@@ -150,7 +150,6 @@ pub struct NotchSurface {
     /// Root overlay; owned by the widget tree, kept for ownership clarity.
     #[allow(dead_code)]
     root_overlay: Overlay,
-    morph_overlay: Overlay,
     morph_active: Rc<Cell<bool>>,
     /// Retained per-monitor flag (narrow/vertical layout); the dedicated morph
     /// overlay is always centered, so this is only kept for ownership clarity.
@@ -707,7 +706,6 @@ impl NotchSurface {
             &ctl_pill_sync,
         );
         let GeometryFns {
-            apply_default_view_geometry,
             retarget_default_width,
             sync_media_hover_timer,
         } = build_geometry(
@@ -801,14 +799,8 @@ impl NotchSurface {
             })
         };
         let default_view_refresh: Rc<dyn Fn()> = {
-            let anim_w = Rc::downgrade(&default_w_anim);
-            let apply_w = Rc::downgrade(&apply_default_view_geometry);
             let sync_w = Rc::downgrade(&default_view_sync);
             Rc::new(move || {
-                if let (Some(a_rc), Some(app_fn)) = (anim_w.upgrade(), apply_w.upgrade()) {
-                    let cur_w = a_rc.borrow().current.round() as i32;
-                    app_fn(cur_w, None);
-                }
                 if let Some(sync_fn) = sync_w.upgrade() {
                     sync_fn();
                 }
@@ -844,7 +836,6 @@ impl NotchSurface {
             content_box,
             outer_box: outer,
             root_overlay,
-            morph_overlay: overlay,
             morph_active,
             compact_mon,
             bg_drawing: bg,
@@ -1020,19 +1011,18 @@ impl NotchSurface {
 
     /// Marks a morph transition as active/inactive. The morph island itself
     /// renders in a dedicated `Layer::Overlay` window (see `effects::morph`),
-    /// so this only gates the base-notch reactivity: while a morph is open the
-    /// base content stops measuring the overlay and stops taking input (it is
-    /// cross-fading out), and the default-view geometry sync is suppressed.
+    /// so `content_box` stays continuously measured at its compact base size
+    /// and this only gates base-notch input reactivity and geometry syncs.
     pub fn set_morph_active(&self, active: bool) {
         self.morph_active.set(active);
-        self.morph_overlay
-            .set_measure_overlay(&self.content_box, !active);
         self.content_box.set_can_target(!active);
     }
 
     pub fn finish_morph_close(&self) {
         self.set_morph_active(false);
-        self.content_box.set_opacity(1.0);
+        if (self.content_box.opacity() - 1.0).abs() > f64::EPSILON {
+            self.content_box.set_opacity(1.0);
+        }
         (self.default_view_refresh)();
     }
 

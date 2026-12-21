@@ -429,3 +429,17 @@ fn notch_width_hover_expansion_matches_qml_notification_min_width() {
         352
     );
 }
+
+#[test]
+fn notch_close_keeps_content_measured_and_avoids_redundant_resize_or_art_clear() {
+    let mod_src = include_str!("../../../src/surfaces/notch/mod.rs");
+    let prod_mod = mod_src.split("#[cfg(test)]").next().unwrap_or(mod_src);
+    // Toggling `set_measure_overlay` on the base notch during morph close caused
+    // a layout invalidation + wl_shm buffer reallocation flicker on collapse.
+    assert!(!prod_mod.contains("set_measure_overlay(&self.content_box, !active)"));
+    assert!(!prod_mod.contains("set_paintable(None)"));
+
+    let geo_src = include_str!("../../../src/surfaces/notch/build_geometry.rs");
+    assert!(geo_src.contains("if geometry_changed"));
+    assert!(geo_src.contains("row.width_request() != fixed_row_w"));
+}

@@ -2,7 +2,6 @@
 use super::*;
 
 pub(super) struct GeometryFns {
-    pub apply_default_view_geometry: Rc<dyn Fn(i32, Option<i32>)>,
     pub retarget_default_width: Rc<dyn Fn()>,
     pub sync_media_hover_timer: Rc<dyn Fn()>,
 }
@@ -90,8 +89,15 @@ pub(super) fn build_geometry(
                 })
                 .unwrap_or(false);
             let total_w = cur_w.clamp(1, max_notch_w);
-            cbox.set_margin_start(ear);
-            cbox.set_margin_end(ear);
+            let mut geometry_changed = false;
+            if cbox.margin_start() != ear {
+                cbox.set_margin_start(ear);
+                geometry_changed = true;
+            }
+            if cbox.margin_end() != ear {
+                cbox.set_margin_end(ear);
+                geometry_changed = true;
+            }
             // `top_row` (avatar + píldora título/wallpaper + campanita) mantiene
             // siempre su ancho base centrado cuando solo se expande el notch negro
             // por una notificación; nunca se estira la imagen ni se separan los iconos.
@@ -105,8 +111,10 @@ pub(super) fn build_geometry(
                 16,
             );
             let fixed_row_w = (row_target_w.min(total_w - ear * 2) - 16).max(1);
-            row.set_size_request(fixed_row_w, main_h);
-            bg_draw.queue_draw();
+            if row.width_request() != fixed_row_w || row.height_request() != main_h {
+                row.set_size_request(fixed_row_w, main_h);
+                geometry_changed = true;
+            }
 
             let list_h = if has_n {
                 if let Some(h) = anim_list_h {
@@ -133,6 +141,17 @@ pub(super) fn build_geometry(
             };
             let total_h = (main_h + list_h).clamp(1, 420);
 
+            if win.width() != total_w
+                || win.height() != total_h
+                || outer_b.width_request() != total_w
+                || outer_b.height_request() != total_h
+            {
+                geometry_changed = true;
+            }
+            if geometry_changed {
+                bg_draw.queue_draw();
+            }
+
             let popup_rev = popup_rev_w.upgrade().and_then(|cell| {
                 cell.try_borrow()
                     .ok()
@@ -155,8 +174,12 @@ pub(super) fn build_geometry(
                 let (_, hit_h) =
                     notch_hover_region_dims(total_w, main_h, reveal, cfg_b.hover_region_height);
                 let min_hit_w = if is_compact_mon { 260 } else { 270 };
-                rt.hover_hitbox
-                    .set_size_request(total_w.min(max_notch_w).max(min_hit_w), hit_h);
+                let hit_w = total_w.min(max_notch_w).max(min_hit_w);
+                if rt.hover_hitbox.width_request() != hit_w
+                    || rt.hover_hitbox.height_request() != hit_h
+                {
+                    rt.hover_hitbox.set_size_request(hit_w, hit_h);
+                }
             }
         })
     };
@@ -405,7 +428,6 @@ pub(super) fn build_geometry(
     }
 
     GeometryFns {
-        apply_default_view_geometry,
         retarget_default_width,
         sync_media_hover_timer,
     }
