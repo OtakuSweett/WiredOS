@@ -6,7 +6,6 @@
 //! decoded `DynamicImage`, calls `libc::malloc_trim(0)`, and blocks in
 //! `EventQueue::blocking_dispatch`.
 
-use image::imageops::FilterType;
 use std::collections::HashMap;
 use std::fs;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
@@ -54,6 +53,8 @@ extern "C" fn on_sigterm(_: libc::c_int) {
     unsafe { libc::_exit(0) };
 }
 
+type RenderKey = (PathBuf, u64, u64, u32, u32);
+
 struct OutputEntry {
     id: u32,
     wl_output: wl_output::WlOutput,
@@ -66,7 +67,7 @@ struct OutputEntry {
     configured_h: u32,
     buffer: Option<wl_buffer::WlBuffer>,
     shm_fd: Option<OwnedFd>,
-    committed_path: Option<PathBuf>,
+    committed_key: Option<RenderKey>,
 }
 
 struct AppState {
@@ -75,6 +76,154 @@ struct AppState {
     layer_shell: Option<zwlr_layer_shell_v1::ZwlrLayerShellV1>,
     outputs: HashMap<u32, OutputEntry>,
     override_path: Option<PathBuf>,
+}
+
+fn file_render_key(path: &Path, w: u32, h: u32) -> RenderKey {
+    let (mtime_ns, len) = fs::metadata(path)
+        .map(|m| {
+            let ns = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos() as u64);
+            (ns, m.len())
+        })
+        .unwrap_or((0, 0));
+    (path.to_path_buf(), mtime_ns, len, w, h)
+}
+
+fn wallpaper_disk_cache_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
+    Some(base.join("wiredos/wallpaper"))
+}
+
+fn cache_file_name(key: &RenderKey) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut hasher);
+    format!("{:016x}_{}x{}.xrgb", hasher.finish(), key.3, key.4)
+}
+
+fn prune_disk_cache(dir: &Path, max_entries: usize) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            if p.extension().and_then(|s| s.to_str()) != Some("xrgb") {
+                return None;
+            }
+            let mtime = e
+                .metadata()
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .unwrap_or(std::time::UNIX_EPOCH);
+            Some((mtime, p))
+        })
+        .collect();
+    if files.len() <= max_entries {
+        return;
+    }
+    files.sort_by_key(|(t, _)| *t);
+    let remove_count = files.len().saturating_sub(max_entries);
+    for (_, p) in files.into_iter().take(remove_count) {
+        let _ = fs::remove_file(p);
+    }
+}
+
+fn read_cached_xrgb_memfd(key: &RenderKey, expected_size: usize) -> Option<(OwnedFd, usize)> {
+    let dir = wallpaper_disk_cache_dir()?;
+    let cache_path = dir.join(cache_file_name(key));
+    let meta = fs::metadata(&cache_path).ok()?;
+    if meta.len() as usize != expected_size {
+        return None;
+    }
+    let file = fs::File::open(&cache_path).ok()?;
+    let (fd, ptr) = alloc_memfd(expected_size)?;
+    let dst = unsafe { std::slice::from_raw_parts_mut(ptr.cast::<u8>(), expected_size) };
+    let mut read_total = 0usize;
+    let file_fd = file.as_raw_fd();
+    while read_total < expected_size {
+        let n = unsafe {
+            libc::read(
+                file_fd,
+                dst[read_total..].as_mut_ptr().cast::<libc::c_void>(),
+                expected_size - read_total,
+            )
+        };
+        if n < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            unsafe {
+                libc::munmap(ptr, expected_size);
+            }
+            return None;
+        }
+        if n == 0 {
+            unsafe {
+                libc::munmap(ptr, expected_size);
+            }
+            return None;
+        }
+        read_total += n as usize;
+    }
+    unsafe {
+        libc::munmap(ptr, expected_size);
+    }
+    Some((fd, expected_size))
+}
+
+fn write_cached_xrgb_bytes(key: &RenderKey, bytes: &[u8]) {
+    let Some(dir) = wallpaper_disk_cache_dir() else {
+        return;
+    };
+    if fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let final_path = dir.join(cache_file_name(key));
+    let tmp_path = dir.join(format!("{}.tmp", cache_file_name(key)));
+    if fs::write(&tmp_path, bytes).is_ok() {
+        let _ = fs::rename(&tmp_path, &final_path);
+        prune_disk_cache(&dir, 12);
+    } else {
+        let _ = fs::remove_file(&tmp_path);
+    }
+}
+
+fn alloc_memfd(size: usize) -> Option<(OwnedFd, *mut libc::c_void)> {
+    let raw_fd = unsafe {
+        libc::memfd_create(
+            c"wiredos-wallpaper".as_ptr(),
+            libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING,
+        )
+    };
+    if raw_fd < 0 {
+        return None;
+    }
+    let fd = unsafe { OwnedFd::from_raw_fd(raw_fd) };
+    if unsafe { libc::ftruncate(raw_fd, size as libc::off_t) } != 0 {
+        return None;
+    }
+    let ptr = unsafe {
+        libc::mmap(
+            std::ptr::null_mut(),
+            size,
+            libc::PROT_READ | libc::PROT_WRITE,
+            libc::MAP_SHARED,
+            raw_fd,
+            0,
+        )
+    };
+    if ptr == libc::MAP_FAILED {
+        return None;
+    }
+    Some((fd, ptr))
 }
 
 impl AppState {
@@ -110,12 +259,18 @@ impl AppState {
         }
     }
 
-    fn render_output(&mut self, output_id: u32, qh: &QueueHandle<Self>, force: bool) {
+    fn render_output(
+        &mut self,
+        output_id: u32,
+        qh: &QueueHandle<Self>,
+        force: bool,
+        batch_cache: &mut HashMap<RenderKey, (OwnedFd, usize)>,
+    ) -> bool {
         let Some(shm) = self.shm.clone() else {
-            return;
+            return false;
         };
         let Some(entry) = self.outputs.get_mut(&output_id) else {
-            return;
+            return false;
         };
         let w = if entry.configured_w > 0 {
             entry.configured_w
@@ -128,24 +283,36 @@ impl AppState {
             entry.mode_h
         };
         if w == 0 || h == 0 {
-            return;
+            return false;
         }
         let Some(surface) = entry.surface.clone() else {
-            return;
+            return false;
         };
         let path = self
             .override_path
             .clone()
             .or_else(|| resolve_wallpaper_path(entry.name.as_deref()));
         let Some(path) = path else {
-            return;
+            return false;
         };
-        if !force && entry.committed_path.as_deref() == Some(path.as_path()) {
-            return;
+        let key = file_render_key(&path, w, h);
+        if !force && entry.committed_key.as_ref() == Some(&key) {
+            return false;
         }
 
-        let Some((fd, pool_size)) = create_xrgb_memfd(&path, w, h) else {
-            return;
+        let (fd, pool_size) = if let Some((cached_fd, cached_sz)) = batch_cache.get(&key) {
+            let Ok(dup_fd) = cached_fd.try_clone() else {
+                return false;
+            };
+            (dup_fd, *cached_sz)
+        } else {
+            let Some((new_fd, new_sz)) = create_xrgb_memfd_cached(&key) else {
+                return false;
+            };
+            if let Ok(dup_fd) = new_fd.try_clone() {
+                batch_cache.insert(key.clone(), (dup_fd, new_sz));
+            }
+            (new_fd, new_sz)
         };
 
         // Drop previous buffer/fd so only a single buffer per monitor exists.
@@ -173,18 +340,26 @@ impl AppState {
 
         entry.buffer = Some(buffer);
         entry.shm_fd = Some(fd);
-        entry.committed_path = Some(path);
-
-        // Return freed image decoding heap pages directly to the OS.
-        unsafe {
-            libc::malloc_trim(0);
-        }
+        entry.committed_key = Some(key);
+        true
     }
 
-    fn reload_all(&mut self, qh: &QueueHandle<Self>) {
+    fn reload_all(&mut self, conn: &Connection, qh: &QueueHandle<Self>) {
         let ids: Vec<u32> = self.outputs.keys().copied().collect();
+        let mut batch_cache: HashMap<RenderKey, (OwnedFd, usize)> = HashMap::new();
+        let mut any_rendered = false;
         for id in ids {
-            self.render_output(id, qh, true);
+            if self.render_output(id, qh, false, &mut batch_cache) {
+                any_rendered = true;
+                let _ = conn.flush();
+            }
+        }
+        drop(batch_cache);
+        if any_rendered {
+            // Return freed image decoding heap pages directly to the OS.
+            unsafe {
+                libc::malloc_trim(0);
+            }
         }
     }
 }
@@ -238,10 +413,101 @@ fn is_video(path: &Path) -> bool {
     )
 }
 
+/// Fast direct cover-crop integer bilinear resample into Wayland `Xrgb8888`
+/// (`[B, G, R, 0xFF]` little-endian). Avoids allocating an intermediate
+/// full-size `DynamicImage` / `RgbaImage` from `imageops::resize_exact`.
+fn write_xrgb_bilinear(
+    src: &[u8],
+    src_w: usize,
+    src_h: usize,
+    channels: usize,
+    dst: &mut [u8],
+    target_w: usize,
+    target_h: usize,
+) {
+    let scale = (target_w as f64 / src_w as f64).max(target_h as f64 / src_h as f64);
+    let inv_scale = 1.0 / scale;
+    let crop_w = target_w as f64 * inv_scale;
+    let crop_h = target_h as f64 * inv_scale;
+    let offset_x = ((src_w as f64 - crop_w) * 0.5).max(0.0);
+    let offset_y = ((src_h as f64 - crop_h) * 0.5).max(0.0);
+    let max_x = src_w.saturating_sub(1);
+    let max_y = src_h.saturating_sub(1);
+    let src_stride = src_w * channels;
+    let dst_stride = target_w * 4;
+
+    // Precompute X fixed-point coordinates (16.16) once instead of per pixel.
+    let mut x0_tab = Vec::with_capacity(target_w);
+    let mut x1_tab = Vec::with_capacity(target_w);
+    let mut fx_tab = Vec::with_capacity(target_w);
+    for x in 0..target_w {
+        let sx = (offset_x + (x as f64 + 0.5) * inv_scale - 0.5).clamp(0.0, max_x as f64);
+        let x0 = sx.floor() as usize;
+        let x1 = (x0 + 1).min(max_x);
+        let fx = ((sx - x0 as f64) * 256.0).round() as u32;
+        x0_tab.push(x0 * channels);
+        x1_tab.push(x1 * channels);
+        fx_tab.push(fx);
+    }
+
+    for y in 0..target_h {
+        let sy = (offset_y + (y as f64 + 0.5) * inv_scale - 0.5).clamp(0.0, max_y as f64);
+        let y0 = sy.floor() as usize;
+        let y1 = (y0 + 1).min(max_y);
+        let fy = ((sy - y0 as f64) * 256.0).round() as u32;
+        let iy = 256 - fy;
+        let r0 = &src[y0 * src_stride..(y0 + 1) * src_stride];
+        let r1 = &src[y1 * src_stride..(y1 + 1) * src_stride];
+        let drow = &mut dst[y * dst_stride..(y + 1) * dst_stride];
+        for (x, dp) in drow.chunks_exact_mut(4).enumerate() {
+            let c0 = x0_tab[x];
+            let c1 = x1_tab[x];
+            let fx = fx_tab[x];
+            let ix = 256 - fx;
+
+            let w00 = ix * iy;
+            let w10 = fx * iy;
+            let w01 = ix * fy;
+            let w11 = fx * fy;
+
+            let b = (u32::from(r0[c0 + 2]) * w00
+                + u32::from(r0[c1 + 2]) * w10
+                + u32::from(r1[c0 + 2]) * w01
+                + u32::from(r1[c1 + 2]) * w11
+                + 32768)
+                >> 16;
+            let g = (u32::from(r0[c0 + 1]) * w00
+                + u32::from(r0[c1 + 1]) * w10
+                + u32::from(r1[c0 + 1]) * w01
+                + u32::from(r1[c1 + 1]) * w11
+                + 32768)
+                >> 16;
+            let r = (u32::from(r0[c0]) * w00
+                + u32::from(r0[c1]) * w10
+                + u32::from(r1[c0]) * w01
+                + u32::from(r1[c1]) * w11
+                + 32768)
+                >> 16;
+
+            dp[0] = b as u8;
+            dp[1] = g as u8;
+            dp[2] = r as u8;
+            dp[3] = 0xFF;
+        }
+    }
+}
+
 /// Decodes `path`, cover-scales to `(target_w, target_h)`, writes `Xrgb8888`
 /// directly into an anonymous `memfd`, unmaps, and immediately drops the
-/// decoded `DynamicImage`.
-fn create_xrgb_memfd(path: &Path, target_w: u32, target_h: u32) -> Option<(OwnedFd, usize)> {
+/// decoded `DynamicImage`. Uses the bounded disk cache on repeat applies.
+fn create_xrgb_memfd_cached(key: &RenderKey) -> Option<(OwnedFd, usize)> {
+    let (path, target_w, target_h) = (&key.0, key.3, key.4);
+    let size = (target_w as usize)
+        .checked_mul(target_h as usize)?
+        .checked_mul(4)?;
+    if let Some(hit) = read_cached_xrgb_memfd(key, size) {
+        return Some(hit);
+    }
     let dyn_img = match image::open(path) {
         Ok(img) => img,
         Err(err) => {
@@ -252,80 +518,42 @@ fn create_xrgb_memfd(path: &Path, target_w: u32, target_h: u32) -> Option<(Owned
             return None;
         }
     };
-    let (src_w, src_h) = (dyn_img.width(), dyn_img.height());
+    let (src_w, src_h) = (dyn_img.width() as usize, dyn_img.height() as usize);
     if src_w == 0 || src_h == 0 {
         return None;
     }
 
-    // Cover-scale without stretching.
-    let scale = (target_w as f64 / src_w as f64).max(target_h as f64 / src_h as f64);
-    let scaled_w = ((src_w as f64 * scale).round() as u32).max(target_w);
-    let scaled_h = ((src_h as f64 * scale).round() as u32).max(target_h);
-    let resized = if scaled_w == src_w && scaled_h == src_h {
-        dyn_img.to_rgba8()
-    } else {
-        let tmp = dyn_img.resize_exact(scaled_w, scaled_h, FilterType::Triangle);
-        drop(dyn_img);
-        tmp.to_rgba8()
-    };
-
-    let crop_x = (scaled_w.saturating_sub(target_w)) / 2;
-    let crop_y = (scaled_h.saturating_sub(target_h)) / 2;
-    let size = (target_w as usize)
-        .checked_mul(target_h as usize)?
-        .checked_mul(4)?;
-
-    let raw_fd = unsafe {
-        libc::memfd_create(
-            c"wiredos-wallpaper".as_ptr(),
-            libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING,
-        )
-    };
-    if raw_fd < 0 {
-        return None;
-    }
-    let fd = unsafe { OwnedFd::from_raw_fd(raw_fd) };
-    if unsafe { libc::ftruncate(raw_fd, size as libc::off_t) } != 0 {
-        return None;
-    }
-    let ptr = unsafe {
-        libc::mmap(
-            std::ptr::null_mut(),
-            size,
-            libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_SHARED,
-            raw_fd,
-            0,
-        )
-    };
-    if ptr == libc::MAP_FAILED {
-        return None;
-    }
-
+    let (fd, ptr) = alloc_memfd(size)?;
     let dst = unsafe { std::slice::from_raw_parts_mut(ptr.cast::<u8>(), size) };
-    let src_raw = resized.as_raw();
-    let src_stride = (resized.width() as usize) * 4;
-    let dst_stride = (target_w as usize) * 4;
-    for y in 0..(target_h as usize) {
-        let sy = crop_y as usize + y;
-        let sx = crop_x as usize;
-        let srow =
-            &src_raw[sy * src_stride + sx * 4..sy * src_stride + (sx + target_w as usize) * 4];
-        let drow = &mut dst[y * dst_stride..(y + 1) * dst_stride];
-        for (sp, dp) in srow.chunks_exact(4).zip(drow.chunks_exact_mut(4)) {
-            // Wayland Xrgb8888 little-endian byte order: [B, G, R, 0xFF]
-            dp[0] = sp[2];
-            dp[1] = sp[1];
-            dp[2] = sp[0];
-            dp[3] = 0xFF;
-        }
+
+    if dyn_img.color().has_alpha() {
+        let rgba = dyn_img.into_rgba8();
+        write_xrgb_bilinear(
+            rgba.as_raw(),
+            src_w,
+            src_h,
+            4,
+            dst,
+            target_w as usize,
+            target_h as usize,
+        );
+    } else {
+        let rgb = dyn_img.into_rgb8();
+        write_xrgb_bilinear(
+            rgb.as_raw(),
+            src_w,
+            src_h,
+            3,
+            dst,
+            target_w as usize,
+            target_h as usize,
+        );
     }
 
+    write_cached_xrgb_bytes(key, dst);
     unsafe {
         libc::munmap(ptr, size);
     }
-    drop(resized);
-
     Some((fd, size))
 }
 
@@ -383,7 +611,7 @@ impl Dispatch<wl_registry::WlRegistry, ()> for AppState {
                             configured_h: 0,
                             buffer: None,
                             shm_fd: None,
-                            committed_path: None,
+                            committed_key: None,
                         },
                     );
                 }
@@ -457,7 +685,8 @@ impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, u32> for AppState {
                     entry.configured_w = width;
                     entry.configured_h = height;
                 }
-                state.render_output(*id, qh, false);
+                let mut batch_cache = HashMap::new();
+                state.render_output(*id, qh, false, &mut batch_cache);
             }
             zwlr_layer_surface_v1::Event::Closed => {
                 state.outputs.remove(id);
@@ -628,7 +857,7 @@ fn main() -> ExitCode {
     loop {
         if RELOAD_FLAG.swap(false, Ordering::Relaxed) {
             drain_wake_pipe(wake_fd);
-            state.reload_all(&qh);
+            state.reload_all(&conn, &qh);
         }
         if conn.flush().is_err() {
             break;
@@ -693,6 +922,44 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bilinear_xrgb_writes_bgrx_opaque_and_matches_solid_color() {
+        // 4x4 solid RGB image (R=10, G=20, B=30) -> 2x2 Xrgb8888 ([B, G, R, 0xFF]).
+        let mut src = Vec::with_capacity(4 * 4 * 3);
+        for _ in 0..16 {
+            src.extend_from_slice(&[10, 20, 30]);
+        }
+        let mut dst = vec![0u8; 2 * 2 * 4];
+        write_xrgb_bilinear(&src, 4, 4, 3, &mut dst, 2, 2);
+        for px in dst.chunks_exact(4) {
+            assert_eq!(px, &[30, 20, 10, 0xFF]);
+        }
+    }
+
+    #[test]
+    fn disk_cache_key_changes_with_dimensions_and_prunes_oldest() {
+        let base =
+            std::env::temp_dir().join(format!("wiredos-wp-cache-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+
+        let k1: RenderKey = (PathBuf::from("/tmp/a.jpg"), 100, 200, 1920, 1080);
+        let k2: RenderKey = (PathBuf::from("/tmp/a.jpg"), 100, 200, 1280, 720);
+        let k3: RenderKey = (PathBuf::from("/tmp/a.jpg"), 101, 200, 1920, 1080);
+        assert_ne!(cache_file_name(&k1), cache_file_name(&k2));
+        assert_ne!(cache_file_name(&k1), cache_file_name(&k3));
+
+        for i in 0..5u8 {
+            let p = base.join(format!("item_{i}.xrgb"));
+            fs::write(&p, [i; 16]).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        prune_disk_cache(&base, 2);
+        let remaining = fs::read_dir(&base).unwrap().count();
+        assert_eq!(remaining, 2);
+        let _ = fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn wake_pipe_delivers_and_drains_signal_byte() {

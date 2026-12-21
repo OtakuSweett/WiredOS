@@ -212,9 +212,6 @@ const NOTIF_EMPTY_LOGO_H: i32 = 64;
 
 fn refresh_wallpaper_surfaces() {
     let _ = crate::shell::ipc_server::send_ipc_command("reload-wallpaper");
-    glib::timeout_add_local_once(Duration::from_millis(1100), || {
-        let _ = crate::shell::ipc_server::send_ipc_command("reload");
-    });
 }
 
 #[cfg(test)]
