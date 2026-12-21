@@ -38,7 +38,8 @@ pub use config::{
     wallpaper_target_for_mode,
 };
 pub use runtime::{
-    effective_tint_enabled, persisted_wallpaper_needs_gl, set_runtime_tint_override,
+    effective_tint_enabled, notify_wallpaper_changed, persisted_wallpaper_needs_gl,
+    set_runtime_tint_override, subscribe_wallpaper_changed,
 };
 pub use surface::WallpaperSurface;
 

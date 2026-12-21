@@ -1590,6 +1590,10 @@ pub fn build_ui(app: &gtk4::Application) {
                     if !surfaces::wallpaper::persisted_wallpaper_needs_gl() {
                         spawn_or_reload_wl_shm_wallpaper();
                     }
+                    surfaces::wallpaper::notify_wallpaper_changed();
+                    for n in notches_ipc.iter() {
+                        n.refresh();
+                    }
                     // páginas liberadas al kernel (one-shot).
                     crate::shell::memory::trim_heap_soon(std::time::Duration::from_millis(500));
                 }

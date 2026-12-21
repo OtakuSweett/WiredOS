@@ -891,6 +891,7 @@ impl NotchSurface {
         });
         apply_reveal_to_ui(&self.runtime, &self.config, &self.window);
         (self.default_view_refresh)();
+        self.wp_area.queue_draw();
         self.bg_drawing.queue_draw();
     }
 

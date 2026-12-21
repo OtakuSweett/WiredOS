@@ -428,6 +428,7 @@ pub(super) fn build_player_column(
         let art_key = Rc::clone(&current_art_key);
         let bg_area = fp_bg_area.clone();
         let mut show_updates = MprisService::subscribe_show_mpris();
+        let mut wallpaper_updates = crate::surfaces::wallpaper::subscribe_wallpaper_changed();
         let cover_area = cover_disc.clone();
         glib::MainContext::default().spawn_local(async move {
             loop {
@@ -640,6 +641,9 @@ pub(super) fn build_player_column(
                         if r.is_err() { break; }
                     }
                     r = show_updates.changed() => {
+                        if r.is_err() { break; }
+                    }
+                    r = wallpaper_updates.changed() => {
                         if r.is_err() { break; }
                     }
                 }
